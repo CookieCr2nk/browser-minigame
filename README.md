@@ -33,10 +33,12 @@ Nach Aktivierung unter **Settings → Pages** (Branch `main`, Ordner `/`):
 
 ## Steuerung
 
+Maus/Touch und Tastatur greifen **nicht gleichzeitig**. Die zuerst genutzte (bzw. zuletzt gewählte) Steuerung gilt exklusiv — Wechsel jederzeit möglich.
+
 | Eingabe | Aktion |
 |--------|--------|
-| Maus / Touch | Satellit folgt dem Zeiger |
-| `WASD` / Pfeiltasten | Manuelle Steuerung |
+| Maus klicken/ziehen oder Touch | **Pointer-Modus:** Satellit folgt dem Zeiger |
+| `WASD` / Pfeiltasten | **Tastatur-Modus:** manuelles Steuern (Maus wird ignoriert) |
 | `M` | Sound an/aus |
 | `Leertaste` / `Enter` | Mission starten (Menü) |
 | 🔊-Button | Sound stummschalten |
@@ -45,11 +47,18 @@ Nach Aktivierung unter **Settings → Pages** (Branch `main`, Ordner `/`):
 
 **So lange wie möglich nicht zerstört werden.** Das Spiel ist endlos — die Schwierigkeit steigt mit der Zeit.
 
+### Orbit & Erde
+
+- Die **Erde** ist als rotierender Limbus sichtbar (nur ein Teil des Globus, mit Atmosphäre, Ozeanen und Landmassen).
+- **User-Terminals** und **Gateways** sitzen **fest auf der Erdoberfläche** und drehen mit der Erde mit.
+- Terminals kommen **häufiger** vor; pro Pass/View typischerweise **1–2 Gateways** (wie in der echten Konstellation).
+- Andere Sats fliegen in LEO-Shells vorbei — **ISL-Laser-Links** für Bonus.
+
 ### Punkte
 
 - Basispunkte für Überlebenszeit
-- Bonus durch aktive **Laser-Links** zu anderen Starlink-Satelliten
-- Extra-Bonus durch Nähe zu **User-Terminals** und **Bodenstationen / Gateways**
+- Bonus durch **ISL-Laser-Links** zu anderen Starlink-Satelliten
+- Downlink-Bonus über **User-Terminals** und **Gateways** (Satellit muss sie überfliegen)
 - **Multiplikator** steigt mit der Anzahl gleichzeitiger Verbindungen
 
 ### Gefahren
@@ -57,7 +66,7 @@ Nach Aktivierung unter **Settings → Pages** (Branch `main`, Ordner `/`):
 | Objekt | Effekt |
 |--------|--------|
 | Weltraumschrott | Kollision → Game Over |
-| Andere Starlink-Sats | Zu nah → Game Over; in Reichweite → Laser-Link + Score |
+| Andere Starlink-Sats | Zu nah → Game Over; in Reichweite → ISL + Score |
 
 ### Power-ups
 

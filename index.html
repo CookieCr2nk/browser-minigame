@@ -448,7 +448,7 @@
   <div id="powerHud"></div>
   <div id="toast"></div>
 
-  <div class="hint-bar" id="hintBar">Maus/Touch · WASD · Power-ups einsammeln · Laser-Links = Bonus</div>
+  <div class="hint-bar" id="hintBar">Steuerung wählen: Maus/Touch <strong>oder</strong> WASD/Pfeile (nicht gemischt) · Power-ups · Laser-Links</div>
 
   <div id="installBanner">
     <p>Als App installieren für Offline-Vollbild (PWA).</p>
@@ -464,10 +464,11 @@
       <h1>Starlink Orbit</h1>
       <p class="tagline">Du bist ein Starlink-Satellit im LEO. Baue Laser-Links, nutze Power-ups und überlebe den Weltraumschrott.</p>
       <ul class="rules">
-        <li><strong class="c-danger">Ausweichen:</strong> Schrott &amp; Satelliten zerstören dich.</li>
-        <li><strong class="c-sat">Laser-Links</strong>, <strong class="c-term">Terminals</strong>, <strong class="c-ground">Bodenstationen</strong> = Bonus.</li>
+        <li><strong class="c-danger">Ausweichen:</strong> Schrott &amp; andere LEO-Satelliten zerstören dich.</li>
+        <li><strong class="c-sat">ISL Laser-Links</strong> zu Nachbarsats = Bonus (wie echte Starlink-Konstellation).</li>
+        <li><strong class="c-term">User-Terminals</strong> &amp; <strong class="c-ground">Gateways</strong> sitzen fest auf der rotierenden Erde — überfliegen für Downlink.</li>
         <li><strong class="c-power">Power-ups:</strong> Schild 🛡 · Magnet 🧲 · Zeitlupe ⏱ · Score-Boost ⚡ · EMP 💥</li>
-        <li><strong>Ziel:</strong> endlos überleben — nicht zerstört werden.</li>
+        <li><strong>Ziel:</strong> endlos im Orbit überleben.</li>
       </ul>
       <div class="btn-row">
         <button class="btn" id="startBtn" type="button">Mission starten</button>
@@ -690,6 +691,12 @@
 
   const keys = Object.create(null);
   const pointer = { x: 0, y: 0, active: false };
+  /** Exclusive control: null | 'pointer' | 'keyboard' — never both at once */
+  let controlMode = null;
+  const MOVE_KEYS = new Set([
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+    'KeyA', 'KeyD', 'KeyW', 'KeyS',
+  ]);
 
   const player = {
     x: 0, y: 0, vx: 0, vy: 0, r: 14, angle: 0, trail: [],
@@ -698,8 +705,9 @@
   let stars = [];
   let debris = [];
   let satellites = [];
-  let terminals = [];
-  let grounds = [];
+  let terminals = []; // fixed on Earth (lon)
+  let grounds = [];   // gateways fixed on Earth (lon)
+  let landPatches = [];
   let particles = [];
   let lasers = [];
   let powerups = [];
@@ -707,10 +715,18 @@
   let earthPulse = 0;
   let toastTimer = 0;
 
+  // Earth limb: only partial disc visible, rotates under the constellation
+  const EARTH = {
+    rot: 0,
+    spin: 0.07, // rad/s relative ground track
+    cx: 0,
+    cy: 0,
+    R: 0,
+    atmosphere: 22,
+  };
+
   let spawnDebrisT = 0;
   let spawnSatT = 0;
-  let spawnTermT = 0;
-  let spawnGroundT = 0;
   let spawnPowerT = 0;
 
   let activeSatLinks = 0;
@@ -745,11 +761,57 @@
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    updateEarthGeom();
     if (!running) {
       player.x = W * 0.5;
-      player.y = H * 0.55;
+      player.y = Math.min(H * 0.42, spaceFloor(W * 0.5) - 40);
     }
     if (stars.length === 0) initStars();
+    if (terminals.length === 0) initEarthSites();
+  }
+
+  function updateEarthGeom() {
+    // Large globe mostly below viewport — only a curved limb (~25–35% height) shows
+    EARTH.R = Math.max(W * 1.25, H * 1.05);
+    EARTH.cx = W * 0.5;
+    // Top of disc sits around 68–72% screen height
+    const limbY = H * 0.68;
+    EARTH.cy = limbY + EARTH.R;
+    EARTH.atmosphere = clamp(H * 0.035, 14, 28);
+  }
+
+  /** Upper surface Y of Earth at screen x (or H if off-disc). */
+  function surfaceY(x) {
+    const dx = x - EARTH.cx;
+    const inside = EARTH.R * EARTH.R - dx * dx;
+    if (inside <= 0) return H + 40;
+    return EARTH.cy - Math.sqrt(inside);
+  }
+
+  /** Max player Y (stay above atmosphere). */
+  function spaceFloor(x) {
+    return surfaceY(x) - EARTH.atmosphere - 8;
+  }
+
+  function siteWorld(lon, alt) {
+    const a = -Math.PI / 2 + lon + EARTH.rot;
+    const r = EARTH.R + (alt || 0);
+    return {
+      x: EARTH.cx + Math.cos(a) * r,
+      y: EARTH.cy + Math.sin(a) * r,
+      a,
+      nx: Math.cos(a),
+      ny: Math.sin(a),
+    };
+  }
+
+  function siteOnLimb(pos) {
+    // Visible on the sky-facing limb (normal points into space = up on screen)
+    return (
+      pos.ny < -0.12 &&
+      pos.x > -50 && pos.x < W + 50 &&
+      pos.y > H * 0.52 && pos.y < H + 30
+    );
   }
 
   function initStars() {
@@ -766,15 +828,98 @@
     }
   }
 
-  // ——— Spawners ———
+  /**
+   * Real-world-inspired layout:
+   * - Many user terminals densely on land masses
+   * - Few gateways (1–2 typically visible per pass)
+   */
+  function initEarthSites() {
+    terminals = [];
+    grounds = [];
+    landPatches = [];
+
+    // Procedural continents (longitude + width on sphere)
+    const continents = [
+      { lon: 0.15, span: 0.55, name: 'Americas' },
+      { lon: 1.35, span: 0.35, name: 'Europe-Africa' },
+      { lon: 2.0, span: 0.5, name: 'Asia' },
+      { lon: 2.7, span: 0.28, name: 'Oceania' },
+      { lon: 4.0, span: 0.4, name: 'Pacific-islands-band' },
+      { lon: 5.2, span: 0.45, name: 'Americas-W' },
+    ];
+    for (const c of continents) {
+      const n = 5 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < n; i++) {
+        landPatches.push({
+          lon: c.lon + rand(-c.span * 0.5, c.span * 0.5),
+          w: rand(0.08, 0.22),
+          h: rand(0.04, 0.12),
+          shade: rand(0.55, 0.9),
+        });
+      }
+    }
+
+    // Gateways — sparse, like real Starlink ground stations (~handful of regions)
+    const gatewayLons = [0.25, 1.4, 2.05, 2.75, 4.1, 5.4];
+    for (const lon of gatewayLons) {
+      grounds.push({
+        lon: lon + rand(-0.08, 0.08),
+        r: 15,
+        linked: false,
+        pulse: Math.random() * Math.PI * 2,
+        name: 'GW',
+        x: 0, y: 0, visible: false,
+      });
+    }
+
+    // User terminals — many more, clustered near land longitudes
+    const termCount = 28;
+    for (let i = 0; i < termCount; i++) {
+      const cont = continents[i % continents.length];
+      terminals.push({
+        lon: cont.lon + rand(-cont.span * 0.55, cont.span * 0.55),
+        r: 8,
+        linked: false,
+        pulse: Math.random() * Math.PI * 2,
+        x: 0, y: 0, visible: false,
+      });
+    }
+  }
+
+  function updateEarthSites(dt) {
+    EARTH.rot += EARTH.spin * dt;
+    earthPulse += dt;
+
+    for (const t of terminals) {
+      const p = siteWorld(t.lon, 2);
+      t.x = p.x;
+      t.y = p.y;
+      t.nx = p.nx;
+      t.ny = p.ny;
+      t.visible = siteOnLimb(p);
+      t.pulse += dt * 4;
+    }
+    for (const g of grounds) {
+      const p = siteWorld(g.lon, 3);
+      g.x = p.x;
+      g.y = p.y;
+      g.nx = p.nx;
+      g.ny = p.ny;
+      g.visible = siteOnLimb(p);
+      g.pulse += dt * 3;
+    }
+  }
+
+  // ——— Spawners (space objects only) ———
   function spawnDebris() {
-    const edge = Math.floor(Math.random() * 4);
+    // Debris only in LEO space — above the earth limb
+    const maxY = H * 0.62;
+    const edge = Math.floor(Math.random() * 3); // top / left / right
     let x, y, vx, vy;
     const speed = rand(40, 90) + difficulty * 18;
-    if (edge === 0) { x = rand(0, W); y = -30; vx = rand(-30, 30); vy = speed; }
-    else if (edge === 1) { x = W + 30; y = rand(0, H); vx = -speed; vy = rand(-30, 30); }
-    else if (edge === 2) { x = rand(0, W); y = H + 30; vx = rand(-30, 30); vy = -speed; }
-    else { x = -30; y = rand(0, H); vx = speed; vy = rand(-30, 30); }
+    if (edge === 0) { x = rand(0, W); y = -30; vx = rand(-40, 40); vy = speed; }
+    else if (edge === 1) { x = W + 30; y = rand(0, maxY); vx = -speed; vy = rand(-20, 25); }
+    else { x = -30; y = rand(0, maxY); vx = speed; vy = rand(-20, 25); }
     const kind = Math.random();
     debris.push({
       x, y, vx, vy,
@@ -786,13 +931,14 @@
   }
 
   function spawnSatellite() {
-    const edge = Math.floor(Math.random() * 4);
-    let x, y, vx, vy;
-    const speed = rand(25, 55) + difficulty * 8;
-    if (edge === 0) { x = rand(0, W); y = -40; vx = rand(-20, 20); vy = speed; }
-    else if (edge === 1) { x = W + 40; y = rand(0, H * 0.7); vx = -speed; vy = rand(-15, 15); }
-    else if (edge === 2) { x = rand(0, W); y = H + 40; vx = rand(-20, 20); vy = -speed; }
-    else { x = -40; y = rand(0, H * 0.7); vx = speed; vy = rand(-15, 15); }
+    // Constellation shell: mostly along-track (horizontal) at LEO altitudes
+    const shellY = rand(H * 0.12, H * 0.52);
+    const fromLeft = Math.random() < 0.5;
+    const speed = rand(55, 110) + difficulty * 10;
+    const x = fromLeft ? -40 : W + 40;
+    const y = shellY;
+    const vx = fromLeft ? speed : -speed;
+    const vy = rand(-12, 12);
     satellites.push({
       x, y, vx, vy, r: 12,
       angle: Math.atan2(vy, vx),
@@ -801,32 +947,16 @@
     });
   }
 
-  function spawnTerminal() {
-    terminals.push({
-      x: rand(40, W - 40), y: H + 20,
-      vx: rand(-12, 12), vy: -rand(35, 70) - difficulty * 5,
-      r: 10, life: 18, linked: false, pulse: Math.random() * Math.PI * 2,
-    });
-  }
-
-  function spawnGround() {
-    grounds.push({
-      x: rand(50, W - 50), y: H + 30,
-      vx: rand(-8, 8), vy: -rand(28, 50) - difficulty * 4,
-      r: 16, life: 22, linked: false, pulse: Math.random() * Math.PI * 2,
-    });
-  }
-
   function spawnPowerup() {
-    const keys = Object.keys(POWER_TYPES);
-    const type = keys[Math.floor(Math.random() * keys.length)];
-    const edge = Math.floor(Math.random() * 4);
+    const keysP = Object.keys(POWER_TYPES);
+    const type = keysP[Math.floor(Math.random() * keysP.length)];
+    const maxY = H * 0.55;
+    const edge = Math.floor(Math.random() * 3);
     let x, y, vx, vy;
     const speed = rand(30, 55);
     if (edge === 0) { x = rand(40, W - 40); y = -24; vx = rand(-20, 20); vy = speed; }
-    else if (edge === 1) { x = W + 24; y = rand(40, H - 40); vx = -speed; vy = rand(-20, 20); }
-    else if (edge === 2) { x = rand(40, W - 40); y = H + 24; vx = rand(-20, 20); vy = -speed; }
-    else { x = -24; y = rand(40, H - 40); vx = speed; vy = rand(-20, 20); }
+    else if (edge === 1) { x = W + 24; y = rand(40, maxY); vx = -speed; vy = rand(-15, 15); }
+    else { x = -24; y = rand(40, maxY); vx = speed; vy = rand(-15, 15); }
     powerups.push({
       x, y, vx, vy, r: 14, type,
       life: 14, spin: 0, pulse: Math.random() * Math.PI * 2,
@@ -900,31 +1030,34 @@
     difficulty = 1;
     debris = [];
     satellites = [];
-    terminals = [];
-    grounds = [];
     particles = [];
     lasers = [];
     powerups = [];
     effects = {};
+    updateEarthGeom();
+    if (terminals.length === 0) initEarthSites();
+    for (const t of terminals) t.linked = false;
+    for (const g of grounds) g.linked = false;
     player.x = W * 0.5;
-    player.y = H * 0.55;
+    player.y = Math.min(H * 0.38, spaceFloor(W * 0.5) - 50);
     player.vx = 0;
     player.vy = 0;
     player.trail = [];
     player.angle = -Math.PI / 2;
     spawnDebrisT = 0.4;
     spawnSatT = 1.2;
-    spawnTermT = 2.5;
-    spawnGroundT = 4;
     spawnPowerT = 3.5;
     activeSatLinks = 0;
     activeTermLinks = 0;
     activeGroundLinks = 0;
     deathReason = '';
     lastLinkCount = 0;
+    controlMode = null;
     pointer.x = player.x;
     pointer.y = player.y;
+    pointer.active = false;
     powerHud.innerHTML = '';
+    updateEarthSites(0);
     updateHud();
   }
 
@@ -994,8 +1127,20 @@
   }
 
   // ——— Input ———
+  function setControlMode(mode) {
+    if (controlMode === mode) return;
+    controlMode = mode;
+    if (mode === 'keyboard') {
+      // Snap aim off mouse so residual chase doesn't pull
+      pointer.active = false;
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
+    if (MOVE_KEYS.has(e.code) && running) {
+      setControlMode('keyboard');
+    }
     if (e.code === 'Space' || e.code === 'Enter') {
       if (!running && !overlay.classList.contains('hidden')) {
         e.preventDefault();
@@ -1013,16 +1158,38 @@
     const rect = canvas.getBoundingClientRect();
     pointer.x = clientX - rect.left;
     pointer.y = clientY - rect.top;
-    pointer.active = true;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    // Ignore UI clicks (sound button etc. are outside canvas)
     canvas.setPointerCapture(e.pointerId);
     setPointer(e.clientX, e.clientY);
+    if (running) {
+      setControlMode('pointer');
+      pointer.active = true;
+    }
     AudioFX.resume();
   });
   canvas.addEventListener('pointermove', (e) => {
     setPointer(e.clientX, e.clientY);
+    // Only steer with pointer while in pointer mode (or first intentional drag)
+    if (!running) return;
+    if (controlMode === 'pointer') {
+      pointer.active = true;
+      return;
+    }
+    // Touch / pen always selects pointer mode; mouse only if button held
+    // (so moving the mouse while on keyboard does not steal control)
+    const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    if (isTouch || e.buttons > 0) {
+      setControlMode('pointer');
+      pointer.active = true;
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      // keep last touch target as aim point while in pointer mode
+    }
   });
   window.addEventListener('blur', () => {
     for (const k of Object.keys(keys)) keys[k] = false;
@@ -1038,15 +1205,15 @@
       if (toastTimer <= 0) toastEl.classList.remove('show');
     }
 
-    if (!running) {
-      earthPulse += dt;
-      for (const s of stars) s.tw += dt * 2;
-      return;
-    }
+    // Earth always rotates (menu + gameplay)
+    const earthDt = hasEffect('slowmo') && running ? dt * 0.45 : dt;
+    updateEarthSites(earthDt);
+    for (const s of stars) s.tw += dt * 2;
+
+    if (!running) return;
 
     gameTime += dt;
     difficulty = 1 + gameTime * 0.035;
-    earthPulse += dt;
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
 
     // Effect timers
@@ -1065,28 +1232,36 @@
     const slowFactor = hasEffect('slowmo') ? 0.4 : 1;
     const rangeBonus = hasEffect('magnet') ? 1.55 : 1;
 
-    // Player control
+    // Player control — exclusive modes (keyboard XOR pointer)
     const speed = 320 + difficulty * 12;
     let ax = 0, ay = 0;
-    if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
-    if (keys['ArrowRight'] || keys['KeyD']) ax += 1;
-    if (keys['ArrowUp'] || keys['KeyW']) ay -= 1;
-    if (keys['ArrowDown'] || keys['KeyS']) ay += 1;
-    const usingKeys = ax !== 0 || ay !== 0;
+    if (controlMode === 'keyboard') {
+      if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) ax += 1;
+      if (keys['ArrowUp'] || keys['KeyW']) ay -= 1;
+      if (keys['ArrowDown'] || keys['KeyS']) ay += 1;
+    }
 
-    if (usingKeys) {
-      const len = Math.hypot(ax, ay) || 1;
-      player.vx += (ax / len) * speed * 5 * dt;
-      player.vy += (ay / len) * speed * 5 * dt;
+    if (controlMode === 'keyboard') {
+      if (ax !== 0 || ay !== 0) {
+        const len = Math.hypot(ax, ay) || 1;
+        player.vx += (ax / len) * speed * 5 * dt;
+        player.vy += (ay / len) * speed * 5 * dt;
+      }
+      // coast / damp — mouse never pulls while on keyboard
       player.vx *= Math.pow(0.12, dt);
       player.vy *= Math.pow(0.12, dt);
-    } else {
+    } else if (controlMode === 'pointer' && pointer.active) {
       const dx = pointer.x - player.x;
       const dy = pointer.y - player.y;
       player.vx += dx * 10 * dt;
       player.vy += dy * 10 * dt;
       player.vx *= Math.pow(0.05, dt);
       player.vy *= Math.pow(0.05, dt);
+    } else {
+      // No mode yet — gentle damp, wait for first input
+      player.vx *= Math.pow(0.08, dt);
+      player.vy *= Math.pow(0.08, dt);
     }
 
     const maxV = speed * 1.15;
@@ -1098,18 +1273,17 @@
     }
 
     player.x = clamp(player.x + player.vx * dt, player.r + 4, W - player.r - 4);
-    player.y = clamp(player.y + player.vy * dt, player.r + 4, H - player.r - 4);
+    const floorY = spaceFloor(player.x);
+    player.y = clamp(player.y + player.vy * dt, player.r + 4, Math.min(H - player.r - 4, floorY));
     if (vlen > 8) player.angle = Math.atan2(player.vy, player.vx);
 
     player.trail.push({ x: player.x, y: player.y, t: 0.35 });
     if (player.trail.length > 18) player.trail.shift();
     for (const t of player.trail) t.t -= dt;
 
-    // Spawns
+    // Spawns (space only)
     spawnDebrisT -= dt;
     spawnSatT -= dt;
-    spawnTermT -= dt;
-    spawnGroundT -= dt;
     spawnPowerT -= dt;
 
     const debrisRate = Math.max(0.18, 0.85 - difficulty * 0.05);
@@ -1123,24 +1297,21 @@
       spawnSatellite();
       spawnSatT = satRate * rand(0.8, 1.3);
     }
-    if (spawnTermT <= 0) {
-      spawnTerminal();
-      spawnTermT = rand(2.2, 4.0) / Math.sqrt(difficulty);
-    }
-    if (spawnGroundT <= 0) {
-      spawnGround();
-      spawnGroundT = rand(4.5, 7.5) / Math.sqrt(difficulty);
-    }
     if (spawnPowerT <= 0) {
       spawnPowerup();
       spawnPowerT = rand(6, 11) / Math.sqrt(Math.max(1, difficulty * 0.7));
     }
 
-    // Stars
+    // Stars drift (parallax), wrap before earth limb
     for (const s of stars) {
-      s.y += 12 * s.z * dt * (0.4 + difficulty * 0.08) * slowFactor;
+      s.x -= EARTH.spin * 18 * s.z * dt; // slight ground-track parallax
       s.tw += dt * (1 + s.z);
-      if (s.y > H + 4) { s.y = -4; s.x = Math.random() * W; }
+      if (s.x < -4) s.x = W + 4;
+      if (s.x > W + 4) s.x = -4;
+      if (s.y > surfaceY(s.x) - 4) {
+        s.y = rand(0, H * 0.55);
+        s.x = Math.random() * W;
+      }
     }
 
     // Debris
@@ -1149,6 +1320,12 @@
       d.x += d.vx * dt * slowFactor;
       d.y += d.vy * dt * slowFactor;
       d.rot += d.spin * dt;
+      // Burn up / remove when hitting atmosphere
+      if (d.y > spaceFloor(d.x) + 10) {
+        burst(d.x, d.y, '#ff8844', 6, 80);
+        debris.splice(i, 1);
+        continue;
+      }
       if (d.x < -80 || d.x > W + 80 || d.y < -80 || d.y > H + 80) {
         debris.splice(i, 1);
         continue;
@@ -1156,13 +1333,12 @@
       if (dist(player.x, player.y, d.x, d.y) < player.r + d.r * 0.85) {
         gameOver('Kollision mit Weltraumschrott');
         if (!running) return;
-        // shield absorbed — remove debris
         burst(d.x, d.y, '#5dff9a', 10, 120);
         debris.splice(i, 1);
       }
     }
 
-    // Satellites + lasers
+    // Satellites + ISL lasers
     activeSatLinks = 0;
     lasers = [];
     const LASER_RANGE = 150 * rangeBonus;
@@ -1174,6 +1350,10 @@
       s.y += s.vy * dt * slowFactor;
       s.phase += dt * 3;
       s.angle = Math.atan2(s.vy, s.vx);
+      if (s.y > spaceFloor(s.x) + 5) {
+        satellites.splice(i, 1);
+        continue;
+      }
       if (s.x < -100 || s.x > W + 100 || s.y < -100 || s.y > H + 100) {
         satellites.splice(i, 1);
         continue;
@@ -1201,49 +1381,44 @@
       } else s.linked = false;
     }
 
-    // Terminals
+    // User terminals on Earth — denser, shorter range downlink
     activeTermLinks = 0;
-    const TERM_RANGE = 130 * rangeBonus;
-    for (let i = terminals.length - 1; i >= 0; i--) {
-      const t = terminals[i];
-      t.x += t.vx * dt * slowFactor;
-      t.y += t.vy * dt * slowFactor;
-      t.life -= dt;
-      t.pulse += dt * 4;
-      if (t.life <= 0 || t.y < -40 || t.x < -40 || t.x > W + 40) {
-        terminals.splice(i, 1);
-        continue;
-      }
+    const TERM_RANGE = 175 * rangeBonus;
+    for (const t of terminals) {
+      t.linked = false;
+      if (!t.visible) continue;
       const d = dist(player.x, player.y, t.x, t.y);
-      if (d < TERM_RANGE) {
+      // Prefer geometry: satellite roughly above site (within cone)
+      const horiz = Math.abs(player.x - t.x);
+      if (d < TERM_RANGE && horiz < TERM_RANGE * 0.85 && player.y < t.y) {
         activeTermLinks++;
         t.linked = true;
-        lasers.push({ x1: player.x, y1: player.y, x2: t.x, y2: t.y, type: 'term', strength: 1 - d / TERM_RANGE });
-      } else t.linked = false;
+        lasers.push({
+          x1: player.x, y1: player.y, x2: t.x, y2: t.y,
+          type: 'term', strength: 1 - d / TERM_RANGE,
+        });
+      }
     }
 
-    // Ground
+    // Gateways — fewer (1–2 typically on limb), longer range / higher score
     activeGroundLinks = 0;
-    const GROUND_RANGE = 160 * rangeBonus;
-    for (let i = grounds.length - 1; i >= 0; i--) {
-      const g = grounds[i];
-      g.x += g.vx * dt * slowFactor;
-      g.y += g.vy * dt * slowFactor;
-      g.life -= dt;
-      g.pulse += dt * 3;
-      if (g.life <= 0 || g.y < -50 || g.x < -50 || g.x > W + 50) {
-        grounds.splice(i, 1);
-        continue;
-      }
+    const GROUND_RANGE = 240 * rangeBonus;
+    for (const g of grounds) {
+      g.linked = false;
+      if (!g.visible) continue;
       const d = dist(player.x, player.y, g.x, g.y);
-      if (d < GROUND_RANGE) {
+      const horiz = Math.abs(player.x - g.x);
+      if (d < GROUND_RANGE && horiz < GROUND_RANGE * 0.9 && player.y < g.y) {
         activeGroundLinks++;
         g.linked = true;
-        lasers.push({ x1: player.x, y1: player.y, x2: g.x, y2: g.y, type: 'ground', strength: 1 - d / GROUND_RANGE });
-      } else g.linked = false;
+        lasers.push({
+          x1: player.x, y1: player.y, x2: g.x, y2: g.y,
+          type: 'ground', strength: 1 - d / GROUND_RANGE,
+        });
+      }
     }
 
-    // Power-ups
+    // Power-ups in space
     for (let i = powerups.length - 1; i >= 0; i--) {
       const p = powerups[i];
       p.x += p.vx * dt;
@@ -1251,7 +1426,6 @@
       p.life -= dt;
       p.spin += dt * 2;
       p.pulse += dt * 5;
-      // mild magnet pull when player has magnet
       if (hasEffect('magnet')) {
         const d = dist(player.x, player.y, p.x, p.y);
         if (d < 200 && d > 1) {
@@ -1259,7 +1433,7 @@
           p.vy += ((player.y - p.y) / d) * 80 * dt;
         }
       }
-      if (p.life <= 0 || p.x < -60 || p.x > W + 60 || p.y < -60 || p.y > H + 60) {
+      if (p.y > spaceFloor(p.x) + 5 || p.life <= 0 || p.x < -60 || p.x > W + 60 || p.y < -60) {
         powerups.splice(i, 1);
         continue;
       }
@@ -1301,38 +1475,122 @@
   }
 
   // ——— Draw ———
-  function drawStars() {
-    for (const s of stars) {
-      const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.tw));
-      ctx.fillStyle = `rgba(220, 235, 255, ${a * s.z * 0.7})`;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.s * s.z * 0.7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
   function drawEarth() {
-    const g = ctx.createLinearGradient(0, H * 0.55, 0, H);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(0.45, 'rgba(10, 40, 80, 0.15)');
-    g.addColorStop(0.75, 'rgba(20, 90, 160, 0.28)');
-    g.addColorStop(1, 'rgba(40, 140, 220, 0.45)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, H * 0.55, W, H * 0.45);
+    const { cx, cy, R } = EARTH;
+    const atm = EARTH.atmosphere;
 
+    // Soft space→air fade above limb
+    const fadeTop = cy - R - atm * 2.5;
+    if (fadeTop < H) {
+      const g = ctx.createLinearGradient(0, Math.max(0, fadeTop - 40), 0, cy - R + 10);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.55, 'rgba(30, 80, 140, 0.08)');
+      g.addColorStop(1, 'rgba(60, 140, 220, 0.18)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, Math.max(0, fadeTop - 40), W, H - Math.max(0, fadeTop - 40));
+    }
+
+    // Atmosphere glow (outside disc)
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(W / 2, H + H * 0.55, W * 0.95, H * 0.7, 0, Math.PI, 0, true);
-    const eg = ctx.createRadialGradient(W / 2, H + 40, 20, W / 2, H + 40, H * 0.9);
-    eg.addColorStop(0, 'rgba(30, 90, 160, 0.5)');
-    eg.addColorStop(0.5, 'rgba(15, 50, 100, 0.25)');
-    eg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = eg;
+    ctx.arc(cx, cy, R + atm, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R - 1, 0, Math.PI * 2, true);
+    const ag = ctx.createRadialGradient(cx, cy, R - 2, cx, cy, R + atm);
+    ag.addColorStop(0, `rgba(120, 200, 255, ${0.55 + 0.12 * Math.sin(earthPulse)})`);
+    ag.addColorStop(0.45, 'rgba(70, 160, 255, 0.22)');
+    ag.addColorStop(1, 'rgba(40, 100, 200, 0)');
+    ctx.fillStyle = ag;
     ctx.fill();
-    ctx.strokeStyle = `rgba(120, 200, 255, ${0.25 + 0.1 * Math.sin(earthPulse)})`;
+    ctx.restore();
+
+    // Planet body (clipped disc)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Ocean base
+    const ocean = ctx.createRadialGradient(cx - R * 0.2, cy - R * 0.35, R * 0.1, cx, cy, R);
+    ocean.addColorStop(0, '#1a6a9e');
+    ocean.addColorStop(0.45, '#0d3d6e');
+    ocean.addColorStop(0.85, '#082848');
+    ocean.addColorStop(1, '#041428');
+    ctx.fillStyle = ocean;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // Terminator / day-night
+    const night = ctx.createLinearGradient(cx - R, 0, cx + R, 0);
+    const phase = (EARTH.rot * 0.3) % 1;
+    night.addColorStop(0, 'rgba(0,0,20,0.55)');
+    night.addColorStop(0.35 + phase * 0.1, 'rgba(0,0,20,0.15)');
+    night.addColorStop(0.55 + phase * 0.1, 'rgba(0,0,0,0)');
+    night.addColorStop(1, 'rgba(0,8,24,0.4)');
+    ctx.fillStyle = night;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    // Land masses rotating with Earth
+    for (const land of landPatches) {
+      const a = -Math.PI / 2 + land.lon + EARTH.rot;
+      // only draw patches near visible limb for performance
+      const lx = cx + Math.cos(a) * R * 0.92;
+      const ly = cy + Math.sin(a) * R * 0.92;
+      if (ly < H * 0.45 || ly > H + R * 0.3) continue;
+      if (lx < -R * 0.2 || lx > W + R * 0.2) continue;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a + Math.PI / 2);
+      const lw = R * land.w;
+      const lh = R * land.h;
+      const green = Math.floor(80 + land.shade * 70);
+      const brow = Math.floor(50 + land.shade * 40);
+      ctx.fillStyle = `rgb(${brow},${green},${40 + land.shade * 30})`;
+      ctx.beginPath();
+      ctx.ellipse(0, -R * 0.96, lw, lh, land.lon * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      // simple inland highlight
+      ctx.fillStyle = `rgba(90, 150, 70, ${0.25 * land.shade})`;
+      ctx.beginPath();
+      ctx.ellipse(-lw * 0.15, -R * 0.96, lw * 0.45, lh * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Cloud streaks (rotate slightly faster for parallax feel)
+    ctx.globalAlpha = 0.18;
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * 0.62 + EARTH.rot * 1.15;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = '#e8f4ff';
+      ctx.beginPath();
+      ctx.ellipse(0, -R * 0.97, R * (0.1 + (i % 3) * 0.04), R * 0.018, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    // Specular limb highlight
+    const spec = ctx.createRadialGradient(cx, cy - R * 0.85, 0, cx, cy - R * 0.5, R * 0.7);
+    spec.addColorStop(0, 'rgba(180, 220, 255, 0.2)');
+    spec.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = spec;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+    ctx.restore();
+
+    // Crisp atmosphere rim line
+    ctx.save();
+    ctx.strokeStyle = `rgba(160, 220, 255, ${0.45 + 0.15 * Math.sin(earthPulse * 1.3)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(W / 2, H + H * 0.55, W * 0.95, H * 0.7, 0, Math.PI * 1.05, -0.05, true);
+    ctx.arc(cx, cy, R + 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(100, 180, 255, 0.2)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + atm * 0.55, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -1500,75 +1758,95 @@
   }
 
   function drawTerminal(t) {
+    if (!t.visible) return;
+    // Sit on surface: orient along surface normal (ny points outward)
+    const ang = Math.atan2(t.ny, t.nx) + Math.PI / 2;
     ctx.save();
     ctx.translate(t.x, t.y);
+    ctx.rotate(ang);
     const pulse = 0.6 + 0.4 * Math.sin(t.pulse);
-    ctx.fillStyle = t.linked ? `rgba(93,255,154,${0.15 * pulse})` : 'rgba(93,255,154,0.06)';
-    ctx.beginPath();
-    ctx.arc(0, 0, t.r + 8, 0, Math.PI * 2);
-    ctx.fill();
+    if (t.linked) {
+      ctx.fillStyle = `rgba(93,255,154,${0.18 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, -4, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // phonedish / user terminal on ground
     ctx.fillStyle = '#1a2a22';
     ctx.strokeStyle = t.linked ? '#5dff9a' : '#3a7a55';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(0, 2, 9, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -3, 7, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, 4); ctx.lineTo(0, 12); ctx.lineTo(-4, 14);
-    ctx.moveTo(0, 12); ctx.lineTo(4, 14);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 4);
     ctx.stroke();
     if (t.linked) {
       ctx.fillStyle = '#5dff9a';
       ctx.shadowColor = '#5dff9a';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.arc(0, 0, 2, 0, Math.PI * 2);
+      ctx.arc(0, -3, 1.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
     }
     ctx.restore();
-    ctx.fillStyle = t.linked ? 'rgba(93,255,154,0.85)' : 'rgba(93,255,154,0.4)';
-    ctx.font = '10px system-ui,sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('TERMINAL', t.x, t.y - 16);
+    if (t.linked) {
+      ctx.fillStyle = 'rgba(93,255,154,0.85)';
+      ctx.font = '9px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('UT', t.x, t.y - 14);
+    }
   }
 
   function drawGround(g) {
+    if (!g.visible) return;
+    const ang = Math.atan2(g.ny, g.nx) + Math.PI / 2;
     ctx.save();
     ctx.translate(g.x, g.y);
+    ctx.rotate(ang);
     const pulse = 0.6 + 0.4 * Math.sin(g.pulse);
-    ctx.fillStyle = g.linked ? `rgba(255,209,102,${0.12 * pulse})` : 'rgba(255,209,102,0.05)';
-    ctx.beginPath();
-    ctx.arc(0, 0, g.r + 10, 0, Math.PI * 2);
-    ctx.fill();
+    if (g.linked) {
+      ctx.fillStyle = `rgba(255,209,102,${0.16 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(0, -6, 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Gateway complex on surface
     ctx.fillStyle = '#2a2418';
     ctx.strokeStyle = g.linked ? '#ffd166' : '#8a7040';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(-12, -6, 24, 16, 2);
+    ctx.roundRect(-14, -4, 28, 12, 2);
     ctx.fill();
     ctx.stroke();
+    // dual gateway dishes
     ctx.beginPath();
-    ctx.arc(-6, -10, 5, Math.PI * 0.2, Math.PI * 0.9);
+    ctx.arc(-7, -10, 5, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(6, -10, 5, Math.PI * 0.2, Math.PI * 0.9);
+    ctx.arc(7, -10, 5, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-7, -5); ctx.lineTo(-7, -8);
+    ctx.moveTo(7, -5); ctx.lineTo(7, -8);
     ctx.stroke();
     if (g.linked) {
       ctx.fillStyle = '#ffd166';
       ctx.shadowColor = '#ffd166';
       ctx.shadowBlur = 14;
       ctx.beginPath();
-      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.arc(0, -6, 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
     }
     ctx.restore();
-    ctx.fillStyle = g.linked ? 'rgba(255,209,102,0.9)' : 'rgba(255,209,102,0.4)';
-    ctx.font = '10px system-ui,sans-serif';
+    ctx.fillStyle = g.linked ? 'rgba(255,209,102,0.9)' : 'rgba(255,209,102,0.55)';
+    ctx.font = '9px system-ui,sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('GW / BODEN', g.x, g.y - 22);
+    ctx.fillText('GATEWAY', g.x, g.y - 20);
   }
 
   function drawPowerup(p) {
@@ -1641,7 +1919,7 @@
   }
 
   function drawCrosshair() {
-    if (!running) return;
+    if (!running || controlMode !== 'pointer') return;
     ctx.save();
     ctx.strokeStyle = 'rgba(61, 214, 255, 0.35)';
     ctx.lineWidth = 1;
@@ -1659,34 +1937,50 @@
 
   function drawIdleScene() {
     const t = performance.now() / 1000;
+    const baseY = Math.min(H * 0.38, spaceFloor(W * 0.5) - 50);
     player.x = W * 0.5 + Math.sin(t * 0.7) * 20;
-    player.y = H * 0.48 + Math.cos(t * 0.5) * 12;
+    player.y = baseY + Math.cos(t * 0.5) * 10;
     player.angle = -Math.PI / 2 + Math.sin(t) * 0.15;
+  }
+
+  function drawStars() {
+    for (const s of stars) {
+      // Don't paint stars over the solid earth disc
+      if (s.y > surfaceY(s.x) - 2) continue;
+      const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.tw));
+      ctx.fillStyle = `rgba(220, 235, 255, ${a * s.z * 0.7})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.s * s.z * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function render() {
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createRadialGradient(W * 0.5, H * 0.35, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.28, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.8);
     bg.addColorStop(0, hasEffect('slowmo') ? '#120a28' : '#0a1528');
-    bg.addColorStop(0.5, '#060c18');
+    bg.addColorStop(0.55, '#060c18');
     bg.addColorStop(1, '#030508');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     drawStars();
-    drawEarth();
 
     ctx.save();
     if (shake > 0) {
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     }
 
-    if (!running && startCard.style.display !== 'none') drawIdleScene();
-
-    for (const l of lasers) drawLaser(l);
-    for (const d of debris) drawDebris(d);
+    // Earth limb first (sites sit on it)
+    drawEarth();
     for (const t of terminals) drawTerminal(t);
     for (const g of grounds) drawGround(g);
+
+    if (!running && startCard.style.display !== 'none') drawIdleScene();
+
+    // Downlinks + ISL above earth
+    for (const l of lasers) drawLaser(l);
+    for (const d of debris) drawDebris(d);
     for (const p of powerups) drawPowerup(p);
     for (const s of satellites) drawNpcSat(s);
 
