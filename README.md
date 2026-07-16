@@ -55,7 +55,9 @@ Each run begins with a short sequence (skippable):
 3. **Orbit** — Starship reaches LEO  
 4. **Deploy** — Starlink satellite is released  
 5. **Solar arrays** — panels unfold  
-6. **Go** — you take control  
+6. **Return** — Starship reenters toward Starbase  
+7. **Landing** — engines-down soft landing on the pad  
+8. **Go** — you take control of the satellite in orbit  
 
 ## Difficulty
 

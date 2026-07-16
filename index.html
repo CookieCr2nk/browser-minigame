@@ -553,7 +553,7 @@
         <li><strong class="c-sat">ISL Laser-Links</strong> zu Nachbarsats = Bonus (wie echte Starlink-Konstellation).</li>
         <li><strong class="c-term">User-Terminals</strong> &amp; <strong class="c-ground">Gateways</strong> sitzen fest auf der rotierenden Erde — überfliegen für Downlink.</li>
         <li><strong class="c-power">Power-ups:</strong> Schild 🛡 · Magnet 🧲 · Zeitlupe ⏱ · Score-Boost ⚡ · EMP 💥</li>
-        <li><strong>Start:</strong> Starship startet von Starbase und deployt dich im Orbit.</li>
+        <li><strong>Start:</strong> Starship startet von Starbase, deployt dich im Orbit und landet wieder.</li>
         <li><strong>Ziel:</strong> endlos im Orbit überleben.</li>
       </ul>
       <div class="diff-label">Schwierigkeit</div>
@@ -874,11 +874,13 @@
     t: 0,
     stageT: 0,
     stage: 'pad',
-    shipX: 0, shipY: 0, shipA: -Math.PI / 2,
+    shipX: 0, shipY: 0, shipA: 0,
     flame: 0,
     bayOpen: 0,
     satOut: 0,
     caption: '',
+    retX0: 0, retY0: 0, retA0: 0,
+    landY0: 0, landA0: 0,
   };
 
   let stars = [];
@@ -1387,22 +1389,113 @@
         AudioFX.beep(300, 0.2, 'sine', 0.07, 700);
       }
     } else if (intro.stage === 'arrays') {
-      intro.shipX += 45 * dt;
-      intro.shipY += 10 * dt;
-      intro.shipA += 0.15 * dt;
+      // Ship drifts aside while sat deploys arrays
+      intro.shipX = padX + 55 + intro.stageT * 12;
+      intro.shipY = orbitY + 28 + intro.stageT * 4;
+      intro.shipA = 1.0;
       intro.flame = 0;
+      intro.bayOpen = 1;
       player.x = padX;
       player.y = orbitY;
       player.angle = 0;
       player.arrayOpen = clamp(intro.stageT / 1.5, 0, 1);
       if (intro.stageT > 1.7) {
-        advance('go', 'Mission freigegeben');
+        // remember start of return for lerp
+        intro.retX0 = intro.shipX;
+        intro.retY0 = intro.shipY;
+        intro.retA0 = intro.shipA;
+        advance('return', 'Starship · Rückkehr zur Starbase');
+        AudioFX.beep(160, 0.2, 'sawtooth', 0.07, 90);
       }
-    } else if (intro.stage === 'go') {
+    } else if (intro.stage === 'return') {
+      // Belly-flop reentry path back toward pad
+      const p = clamp(intro.stageT / 2.6, 0, 1);
+      const ease = p * p * (3 - 2 * p);
+      const midX = padX + 80;
+      const midY = H * 0.48;
+      // quadratic-ish path: orbit → mid → above pad
+      const omt = 1 - ease;
+      intro.shipX = omt * omt * intro.retX0 + 2 * omt * ease * midX + ease * ease * (padX + 10);
+      intro.shipY = omt * omt * intro.retY0 + 2 * omt * ease * midY + ease * ease * (shipPadY - 90);
+      intro.shipA = intro.retA0 + (Math.PI / 2 - intro.retA0) * ease; // more horizontal belly-flop
+      intro.flame = 0.08 + 0.2 * p;
+      intro.bayOpen = Math.max(0, 1 - p * 1.5);
+      // heat / trail
+      if (Math.random() < dt * 30) {
+        particles.push({
+          x: intro.shipX + rand(-8, 8),
+          y: intro.shipY + rand(-6, 10),
+          vx: rand(-40, 10),
+          vy: rand(-10, 40),
+          life: rand(0.25, 0.55),
+          max: 0.55,
+          r: rand(2, 5),
+          color: Math.random() < 0.4 ? '#ffcc66' : '#ff6622',
+        });
+      }
+      player.x = padX;
+      player.y = orbitY;
+      player.arrayOpen = 1;
+      if (intro.stageT > 2.6) {
+        intro.landY0 = intro.shipY;
+        intro.landA0 = intro.shipA;
+        advance('land', 'Starship · Landung auf Starbase');
+        AudioFX.noise(0.25, 0.12);
+        AudioFX.beep(100, 0.35, 'sawtooth', 0.1, 50);
+      }
+    } else if (intro.stage === 'land') {
+      // Flip engines-down and soft land on the pad
+      const p = clamp(intro.stageT / 2.2, 0, 1);
+      const ease = 1 - Math.pow(1 - p, 2.2);
+      intro.shipX = padX + (1 - ease) * 8;
+      intro.shipY = intro.landY0 + (shipPadY - intro.landY0) * ease;
+      // rotate from belly-flop toward upright (engines down)
+      intro.shipA = intro.landA0 + (0 - intro.landA0) * Math.min(1, p * 1.6);
+      intro.flame = p < 0.92 ? (0.55 + 0.35 * Math.sin(intro.stageT * 14)) : 0.08;
+      intro.bayOpen = 0;
+      if (Math.random() < dt * 35 * (1 - p * 0.5)) {
+        particles.push({
+          x: intro.shipX + rand(-6, 6),
+          y: intro.shipY + 30,
+          vx: rand(-50, 50),
+          vy: rand(20, 100),
+          life: rand(0.2, 0.5),
+          max: 0.5,
+          r: rand(2, 5),
+          color: Math.random() < 0.5 ? '#ffaa44' : '#88aaff',
+        });
+      }
+      // landing dust near pad late in burn
+      if (p > 0.7 && Math.random() < dt * 20) {
+        particles.push({
+          x: padX + rand(-30, 30),
+          y: surfaceY(padX) - 4,
+          vx: rand(-60, 60),
+          vy: rand(-40, -5),
+          life: 0.45,
+          max: 0.45,
+          r: rand(2, 4),
+          color: 'rgba(180,170,150,0.8)',
+        });
+      }
+      player.x = padX;
+      player.y = orbitY;
+      player.arrayOpen = 1;
+      if (intro.stageT > 2.2) {
+        advance('parked', 'Starship · gelandet · Mission freigegeben');
+        AudioFX.beep(440, 0.12, 'sine', 0.07, 660);
+        shake = 4;
+      }
+    } else if (intro.stage === 'parked') {
+      intro.shipX = padX;
+      intro.shipY = shipPadY;
+      intro.shipA = 0;
+      intro.flame = 0.05 + 0.03 * Math.sin(intro.t * 6);
+      intro.bayOpen = 0;
       player.arrayOpen = 1;
       player.x = padX;
       player.y = orbitY;
-      if (intro.stageT > 0.7) finishIntroToPlay();
+      if (intro.stageT > 1.1) finishIntroToPlay();
     }
 
     // particles always during intro
@@ -2487,14 +2580,24 @@
     for (const g of grounds) drawGround(g);
 
     if (introActive) {
-      // Starbase pad only early in sequence
-      if (intro.stage === 'pad' || intro.stage === 'launch') {
+      // Starbase visible on pad, launch, return & landing
+      const showBase = (
+        intro.stage === 'pad' || intro.stage === 'launch' ||
+        intro.stage === 'return' || intro.stage === 'land' || intro.stage === 'parked'
+      );
+      if (showBase) {
         const px = W * 0.5;
         drawStarbase(px, surfaceY(px) - 6);
       }
-      drawStarship(intro.shipX, intro.shipY, intro.shipA, intro.flame, intro.bayOpen);
-      // Show sat after deploy starts
-      if (intro.stage === 'deploy' || intro.stage === 'arrays' || intro.stage === 'go') {
+      // Ship during whole intro (hides after game starts)
+      if (intro.stage !== 'go') {
+        drawStarship(intro.shipX, intro.shipY, intro.shipA, intro.flame, intro.bayOpen);
+      }
+      // Sat after deploy; stays in orbit while Starship lands
+      if (
+        intro.stage === 'deploy' || intro.stage === 'arrays' ||
+        intro.stage === 'return' || intro.stage === 'land' || intro.stage === 'parked'
+      ) {
         drawPlayerSat(player.x, player.y, player.angle, false, player.arrayOpen);
       }
       drawParticles();
