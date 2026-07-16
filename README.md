@@ -106,16 +106,38 @@ High scores are stored **per difficulty**.
 | ⏱ | Zeitlupe | Debris/objects slower |
 | ⚡ | Score-Boost | ×2 score briefly |
 | 💥 | EMP-Puls | Clears nearby debris |
+| 🚀 | Overclock | Higher satellite speed |
 
 Active power-ups show bottom-left with remaining time.
 
+### Orbit events
+
+Random timed events keep long runs interesting (~every 15–30 s):
+
+| Event | Effect |
+|-------|--------|
+| 🛰 Satelliten-Schwarm | Wave of sats for ISL links |
+| ☄️ Schrott-Sturm | More debris, higher score |
+| ☀️ Solarflare | Free magnet-like range + tint |
+| 🛸 ISS-Überflug | Link the ISS for big bonus (no collision) |
+| 💫 Komet | Collect for a score burst |
+| 📡 Radio-Blackout | Shorter range, much higher link score |
+
+**Combo** builds while you hold links; breaks after a short gap. Max combo is shown on the game-over screen.
+
+### Starbase
+
+**Starbase is fixed on land** (Texas Gulf / Boca Chica-inspired longitude) with a dedicated coastal land mass. It co-rotates with Earth — it never drifts from land into ocean. During the intro the Earth rotation is frozen with Starbase under the pad; in play you can downlink to Starbase when it is on the limb for extra score.
+
 ## Features
 
-- Starship / Starbase deploy intro  
+- Starship / Starbase deploy intro (Starbase fixed on land)  
 - Difficulty levels + per-mode high scores  
 - Endless orbit with rising stress  
+- Orbit events (swarm, storm, flare, ISS, comet, blackout)  
+- Combo system + Starbase downlink  
 - ISL links (cyan), terminals (green), gateways (gold)  
-- Power-ups, toasts, Web Audio SFX (no audio files)  
+- Power-ups (incl. Overclock), toasts, Web Audio SFX  
 - Exclusive mouse vs keyboard control  
 - PWA: installable, offline cache, fullscreen-capable  
 - Responsive + touch + safe-area insets  

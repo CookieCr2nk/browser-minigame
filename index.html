@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Starlink Orbit" />
-  <meta name="description" content="Offline Starlink-Satellit-Endlosspiel mit Laser-Links, Power-ups und Sound." />
+  <meta name="description" content="Offline Starlink-Satellit-Endlosspiel mit Laser-Links, Orbit-Events, Power-ups und Sound." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -130,6 +130,65 @@
     .dot.sat { background: var(--cyan); color: var(--cyan); }
     .dot.term { background: var(--green); color: var(--green); }
     .dot.ground { background: var(--gold); color: var(--gold); }
+
+    #eventBanner {
+      position: fixed;
+      top: calc(58px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 14;
+      pointer-events: none;
+      background: rgba(12, 18, 36, 0.9);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      color: var(--white);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      opacity: 0;
+      transition: opacity 0.25s, transform 0.25s;
+      box-shadow: 0 0 28px rgba(255, 209, 102, 0.18);
+      white-space: nowrap;
+      max-width: min(92vw, 420px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #eventBanner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #eventBanner .ev-time {
+      color: var(--gold);
+      margin-left: 8px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    #comboHud {
+      position: fixed;
+      right: calc(12px + var(--safe-right));
+      bottom: calc(56px + var(--safe-bottom));
+      z-index: 12;
+      pointer-events: none;
+      text-align: right;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    #comboHud.show { opacity: 1; }
+    #comboHud .combo-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--gold);
+      text-shadow: 0 0 16px rgba(255, 209, 102, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+    #comboHud .combo-lbl {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
 
     #powerHud {
       position: fixed;
@@ -526,6 +585,8 @@
   </div>
 
   <div id="powerHud"></div>
+  <div id="comboHud"><div class="combo-val" id="comboVal">×1</div><div class="combo-lbl">Combo</div></div>
+  <div id="eventBanner"></div>
   <div id="toast"></div>
 
   <div id="introUi">
@@ -533,7 +594,7 @@
     <div id="introSkip">Leertaste / Tippen · Intro überspringen</div>
   </div>
 
-  <div class="hint-bar" id="hintBar">Steuerung wählen: Maus/Touch <strong>oder</strong> WASD/Pfeile (nicht gemischt) · Power-ups · Laser-Links</div>
+  <div class="hint-bar" id="hintBar">Steuerung wählen: Maus/Touch <strong>oder</strong> WASD/Pfeile · Power-ups · Orbit-Events · Combos</div>
 
   <div id="installBanner">
     <p>Als App installieren für Offline-Vollbild (PWA).</p>
@@ -552,7 +613,9 @@
         <li><strong class="c-danger">Ausweichen:</strong> Schrott &amp; andere LEO-Satelliten zerstören dich.</li>
         <li><strong class="c-sat">ISL Laser-Links</strong> zu Nachbarsats = Bonus (wie echte Starlink-Konstellation).</li>
         <li><strong class="c-term">User-Terminals</strong> &amp; <strong class="c-ground">Gateways</strong> sitzen fest auf der rotierenden Erde — überfliegen für Downlink.</li>
-        <li><strong class="c-power">Power-ups:</strong> Schild 🛡 · Magnet 🧲 · Zeitlupe ⏱ · Score-Boost ⚡ · EMP 💥</li>
+        <li><strong class="c-power">Power-ups:</strong> Schild 🛡 · Magnet 🧲 · Zeitlupe ⏱ · Score-Boost ⚡ · EMP 💥 · Overclock 🚀</li>
+        <li><strong class="c-power">Orbit-Events:</strong> Schwarm, Schrott-Sturm, Solarflare, ISS, Komet, Blackout — halten lange Runs spannend.</li>
+        <li><strong>Starbase</strong> steht fest auf Land (Texas-Küste); Link = Extra-Score. Combos belohnen Dauer-Links.</li>
         <li><strong>Start:</strong> Starship startet von Starbase, deployt dich im Orbit und landet wieder.</li>
         <li><strong>Ziel:</strong> endlos im Orbit überleben.</li>
       </ul>
@@ -756,6 +819,9 @@
   const hintBar = document.getElementById('hintBar');
   const powerHud = document.getElementById('powerHud');
   const toastEl = document.getElementById('toast');
+  const eventBannerEl = document.getElementById('eventBanner');
+  const comboHudEl = document.getElementById('comboHud');
+  const comboValEl = document.getElementById('comboVal');
   const highStart = document.getElementById('highStart');
   const highOver = document.getElementById('highOver');
 
@@ -835,11 +901,22 @@
 
   // ——— Power-up defs ———
   const POWER_TYPES = {
-    shield:  { name: 'Schild',     icon: '🛡', color: '#5dff9a', duration: 6,  desc: 'Unverwundbar' },
-    magnet:  { name: 'Magnet',     icon: '🧲', color: '#3dd6ff', duration: 8,  desc: 'Link-Reichweite +' },
-    slowmo:  { name: 'Zeitlupe',   icon: '⏱', color: '#c084fc', duration: 5,  desc: 'Schrott langsamer' },
-    boost:   { name: 'Score-Boost',icon: '⚡', color: '#ffd166', duration: 7,  desc: '×2 Score' },
-    emp:     { name: 'EMP-Puls',   icon: '💥', color: '#ff4d6a', duration: 0,  desc: 'Schrott weg' },
+    shield:    { name: 'Schild',      icon: '🛡', color: '#5dff9a', duration: 6,  desc: 'Unverwundbar' },
+    magnet:    { name: 'Magnet',      icon: '🧲', color: '#3dd6ff', duration: 8,  desc: 'Link-Reichweite +' },
+    slowmo:    { name: 'Zeitlupe',    icon: '⏱', color: '#c084fc', duration: 5,  desc: 'Schrott langsamer' },
+    boost:     { name: 'Score-Boost', icon: '⚡', color: '#ffd166', duration: 7,  desc: '×2 Score' },
+    emp:       { name: 'EMP-Puls',    icon: '💥', color: '#ff4d6a', duration: 0,  desc: 'Schrott weg' },
+    overclock: { name: 'Overclock',   icon: '🚀', color: '#ff8a5c', duration: 6,  desc: 'Tempo +' },
+  };
+
+  // Orbit events keep long runs from going stale
+  const ORBIT_EVENTS = {
+    swarm:    { id: 'swarm',    name: 'Satelliten-Schwarm', icon: '🛰', color: '#3dd6ff', duration: 0,  weight: 1.3 },
+    storm:    { id: 'storm',    name: 'Schrott-Sturm',      icon: '☄️', color: '#ff4d6a', duration: 14, weight: 1.1 },
+    flare:    { id: 'flare',    name: 'Solarflare',         icon: '☀️', color: '#ffd166', duration: 8,  weight: 1.0 },
+    iss:      { id: 'iss',      name: 'ISS-Überflug',       icon: '🛸', color: '#e8f4ff', duration: 0,  weight: 0.55 },
+    comet:    { id: 'comet',    name: 'Komet',              icon: '💫', color: '#c084fc', duration: 0,  weight: 0.85 },
+    blackout: { id: 'blackout', name: 'Radio-Blackout',     icon: '📡', color: '#7a8fa8', duration: 12, weight: 0.75 },
   };
 
   // ——— State ———
@@ -892,6 +969,7 @@
   let particles = [];
   let lasers = [];
   let powerups = [];
+  let specials = []; // ISS, comets, etc.
   let effects = {}; // type -> remaining time
   let earthPulse = 0;
   let toastTimer = 0;
@@ -906,9 +984,31 @@
     atmosphere: 22,
   };
 
+  /**
+   * Starbase is fixed in longitude on a land mass (Boca Chica vibe).
+   * Never drawn at a free-floating screen X — always follows this lon with Earth.
+   */
+  const STARBASE = {
+    lon: 0.22,
+    name: 'Starbase',
+    r: 18,
+    linked: false,
+    pulse: 0,
+    x: 0, y: 0, nx: 0, ny: 0,
+    visible: false,
+  };
+
   let spawnDebrisT = 0;
   let spawnSatT = 0;
   let spawnPowerT = 0;
+  let nextEventT = 16;
+  let activeEvent = null; // { id, t, max, name, icon, color }
+  let eventMods = { debrisMul: 1, rangeMul: 1, rangeScale: 1, scoreMul: 1 };
+  let combo = 0;
+  let comboTimer = 0;
+  let maxCombo = 0;
+  let activeStarbaseLink = 0;
+  let activeSpecialLinks = 0;
 
   let activeSatLinks = 0;
   let activeTermLinks = 0;
@@ -992,6 +1092,47 @@
     );
   }
 
+  function wrapLon(lon) {
+    const t = Math.PI * 2;
+    lon = lon % t;
+    if (lon < 0) lon += t;
+    return lon;
+  }
+
+  function lonDelta(a, b) {
+    let d = wrapLon(a) - wrapLon(b);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  /** How strongly a longitude sits on procedural land (0 = ocean, 1 = deep inland). */
+  function landCoverage(lon) {
+    let best = 0;
+    for (const land of landPatches) {
+      const d = Math.abs(lonDelta(lon, land.lon));
+      const half = land.w * 0.95;
+      if (d < half) {
+        const c = 1 - d / half;
+        if (c > best) best = c;
+      }
+    }
+    return best;
+  }
+
+  function isOnLand(lon) {
+    return landCoverage(lon) > 0.28;
+  }
+
+  /** Snap Starbase (and pad) so its longitude sits at the top of the visible limb. */
+  function alignStarbaseToPad() {
+    EARTH.rot = -STARBASE.lon;
+  }
+
+  function starbasePos(alt) {
+    return siteWorld(STARBASE.lon, alt || 0);
+  }
+
   function initStars() {
     stars = [];
     const count = Math.floor((W * H) / 3500);
@@ -1010,6 +1151,7 @@
    * Real-world-inspired layout:
    * - Many user terminals densely on land masses
    * - Few gateways (1–2 typically visible per pass)
+   * - Starbase longitude is always on a dedicated land mass (never ocean)
    */
   function initEarthSites() {
     terminals = [];
@@ -1037,11 +1179,47 @@
       }
     }
 
-    // Gateways — sparse, like real Starlink ground stations (~handful of regions)
-    const gatewayLons = [0.25, 1.4, 2.05, 2.75, 4.1, 5.4];
+    // Starbase sits on the Texas Gulf coast of the Americas band — forced land pad.
+    // This patch is large enough that the pad never "walks" into ocean under the site.
+    STARBASE.lon = 0.22;
+    landPatches.push({
+      lon: STARBASE.lon,
+      w: 0.2,
+      h: 0.11,
+      shade: 0.78,
+      starbase: true,
+    });
+    landPatches.push({
+      lon: STARBASE.lon - 0.06,
+      w: 0.12,
+      h: 0.07,
+      shade: 0.65,
+      starbase: true,
+    });
+    landPatches.push({
+      lon: STARBASE.lon + 0.07,
+      w: 0.1,
+      h: 0.06,
+      shade: 0.7,
+      starbase: true,
+    });
+
+    // Gateways — sparse; one is co-located near Starbase region
+    const gatewayLons = [STARBASE.lon + 0.04, 1.4, 2.05, 2.75, 4.1, 5.4];
     for (const lon of gatewayLons) {
+      let gLon = lon + rand(-0.05, 0.05);
+      // Prefer land; nudge toward nearest continent if spawned over open ocean
+      if (!isOnLand(gLon)) {
+        let best = continents[0].lon;
+        let bestD = Infinity;
+        for (const c of continents) {
+          const d = Math.abs(lonDelta(gLon, c.lon));
+          if (d < bestD) { bestD = d; best = c.lon; }
+        }
+        gLon = best + rand(-0.1, 0.1);
+      }
       grounds.push({
-        lon: lon + rand(-0.08, 0.08),
+        lon: gLon,
         r: 15,
         linked: false,
         pulse: Math.random() * Math.PI * 2,
@@ -1062,10 +1240,21 @@
         x: 0, y: 0, visible: false,
       });
     }
+
+    // A few terminals around Starbase for the deploy / flyover feel
+    for (let i = 0; i < 3; i++) {
+      terminals.push({
+        lon: STARBASE.lon + rand(-0.08, 0.08),
+        r: 8,
+        linked: false,
+        pulse: Math.random() * Math.PI * 2,
+        x: 0, y: 0, visible: false,
+      });
+    }
   }
 
-  function updateEarthSites(dt) {
-    EARTH.rot += EARTH.spin * dt;
+  function updateEarthSites(dt, freezeRot) {
+    if (!freezeRot) EARTH.rot += EARTH.spin * dt;
     earthPulse += dt;
 
     for (const t of terminals) {
@@ -1086,6 +1275,16 @@
       g.visible = siteOnLimb(p);
       g.pulse += dt * 3;
     }
+
+    // Starbase always co-rotates with its land pad
+    const sb = starbasePos(4);
+    STARBASE.x = sb.x;
+    STARBASE.y = sb.y;
+    STARBASE.nx = sb.nx;
+    STARBASE.ny = sb.ny;
+    STARBASE.visible = siteOnLimb(sb);
+    STARBASE.pulse += dt * 2.5;
+    STARBASE.linked = false;
   }
 
   // ——— Spawners (space objects only) ———
@@ -1139,6 +1338,174 @@
       x, y, vx, vy, r: 14, type,
       life: 14, spin: 0, pulse: Math.random() * Math.PI * 2,
     });
+  }
+
+  function clearEventMods() {
+    eventMods = { debrisMul: 1, rangeMul: 1, rangeScale: 1, scoreMul: 1 };
+  }
+
+  function hideEventBanner() {
+    if (eventBannerEl) {
+      eventBannerEl.classList.remove('show');
+      eventBannerEl.innerHTML = '';
+    }
+  }
+
+  function showEventBanner(html) {
+    if (!eventBannerEl) return;
+    eventBannerEl.innerHTML = html;
+    eventBannerEl.classList.add('show');
+  }
+
+  function updateEventBanner() {
+    if (!activeEvent || !eventBannerEl) return;
+    const left = activeEvent.max > 0 ? Math.ceil(Math.max(0, activeEvent.t)) : 0;
+    const timeBit = activeEvent.max > 0
+      ? `<span class="ev-time">${left}s</span>`
+      : '';
+    showEventBanner(`${activeEvent.icon} ${activeEvent.name}${timeBit}`);
+  }
+
+  function spawnIss() {
+    const fromLeft = Math.random() < 0.5;
+    const y = rand(H * 0.16, H * 0.42);
+    const speed = rand(48, 70) * diffCfg.speedMul;
+    specials.push({
+      kind: 'iss',
+      x: fromLeft ? -70 : W + 70,
+      y,
+      vx: fromLeft ? speed : -speed,
+      vy: rand(-6, 6),
+      r: 28,
+      angle: fromLeft ? 0 : Math.PI,
+      phase: Math.random() * Math.PI * 2,
+      linked: false,
+      life: 22,
+    });
+  }
+
+  function spawnComet() {
+    const fromLeft = Math.random() < 0.55;
+    const y = rand(H * 0.08, H * 0.38);
+    const speed = rand(110, 170) * diffCfg.speedMul;
+    specials.push({
+      kind: 'comet',
+      x: fromLeft ? -40 : W + 40,
+      y,
+      vx: fromLeft ? speed : -speed,
+      vy: rand(10, 40),
+      r: 12,
+      angle: 0,
+      phase: 0,
+      linked: false,
+      life: 10,
+      trail: [],
+    });
+  }
+
+  function spawnSatSwarm() {
+    const fromLeft = Math.random() < 0.5;
+    const baseY = rand(H * 0.18, H * 0.4);
+    const speed = (rand(70, 100) + difficulty * 8) * diffCfg.speedMul;
+    const n = 6 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const lag = i * 28;
+      satellites.push({
+        x: fromLeft ? -40 - lag : W + 40 + lag,
+        y: baseY + Math.sin(i * 0.9) * 18 + rand(-6, 6),
+        vx: fromLeft ? speed : -speed,
+        vy: rand(-8, 8),
+        r: 12,
+        angle: fromLeft ? 0 : Math.PI,
+        phase: Math.random() * Math.PI * 2,
+        linked: false,
+      });
+    }
+  }
+
+  function pickOrbitEvent() {
+    const ids = Object.keys(ORBIT_EVENTS);
+    let total = 0;
+    for (const id of ids) total += ORBIT_EVENTS[id].weight;
+    let r = Math.random() * total;
+    for (const id of ids) {
+      r -= ORBIT_EVENTS[id].weight;
+      if (r <= 0) return ORBIT_EVENTS[id];
+    }
+    return ORBIT_EVENTS.swarm;
+  }
+
+  function startOrbitEvent(def) {
+    clearEventMods();
+    activeEvent = {
+      id: def.id,
+      name: def.name,
+      icon: def.icon,
+      color: def.color,
+      t: def.duration,
+      max: def.duration,
+    };
+
+    if (def.id === 'swarm') {
+      spawnSatSwarm();
+      showToast(`${def.icon} ${def.name} — ISL-Party!`);
+      AudioFX.beep(660, 0.12, 'sine', 0.08, 990);
+      // Instant one-shot: clear banner after short flash
+      activeEvent.t = 2.2;
+      activeEvent.max = 2.2;
+    } else if (def.id === 'storm') {
+      eventMods.debrisMul = 2.4;
+      eventMods.scoreMul = 1.35;
+      showToast(`${def.icon} ${def.name} — Vorsicht, Extra-Score!`);
+      AudioFX.noise(0.2, 0.1);
+    } else if (def.id === 'flare') {
+      eventMods.rangeMul = 1.45;
+      eventMods.scoreMul = 1.2;
+      effects.magnet = Math.max(effects.magnet || 0, 6);
+      renderPowerHud();
+      showToast(`${def.icon} ${def.name} — Magnetische Ionosphäre!`);
+      AudioFX.beep(440, 0.15, 'triangle', 0.1, 880);
+    } else if (def.id === 'iss') {
+      spawnIss();
+      showToast(`${def.icon} ${def.name} — Link für Bonus!`);
+      AudioFX.beep(320, 0.18, 'sine', 0.09, 520);
+      activeEvent.t = 3;
+      activeEvent.max = 3;
+    } else if (def.id === 'comet') {
+      spawnComet();
+      showToast(`${def.icon} ${def.name} — Einsammeln!`);
+      AudioFX.beep(880, 0.1, 'sine', 0.07, 1200);
+      activeEvent.t = 2.5;
+      activeEvent.max = 2.5;
+    } else if (def.id === 'blackout') {
+      eventMods.rangeMul = 0.62;
+      eventMods.scoreMul = 1.85;
+      showToast(`${def.icon} ${def.name} — Kurze Links, großer Score!`);
+      AudioFX.beep(160, 0.2, 'square', 0.08, 90);
+    }
+
+    updateEventBanner();
+  }
+
+  function endOrbitEvent() {
+    activeEvent = null;
+    clearEventMods();
+    hideEventBanner();
+  }
+
+  function updateOrbitEvents(dt) {
+    if (activeEvent) {
+      activeEvent.t -= dt;
+      if (activeEvent.max > 0) updateEventBanner();
+      if (activeEvent.t <= 0) endOrbitEvent();
+    } else {
+      nextEventT -= dt;
+      if (nextEventT <= 0) {
+        startOrbitEvent(pickOrbitEvent());
+        // Next event scales slightly faster as difficulty rises
+        nextEventT = rand(18, 32) / Math.sqrt(Math.max(1, difficulty * 0.55));
+      }
+    }
   }
 
   function burst(x, y, color, n, speed) {
@@ -1212,11 +1579,21 @@
     particles = [];
     lasers = [];
     powerups = [];
+    specials = [];
     effects = {};
+    endOrbitEvent();
+    nextEventT = rand(14, 20);
+    combo = 0;
+    comboTimer = 0;
+    maxCombo = 0;
+    activeStarbaseLink = 0;
+    activeSpecialLinks = 0;
+    if (comboHudEl) comboHudEl.classList.remove('show');
     updateEarthGeom();
     if (terminals.length === 0) initEarthSites();
     for (const t of terminals) t.linked = false;
     for (const g of grounds) g.linked = false;
+    STARBASE.linked = false;
     player.x = W * 0.5;
     player.y = Math.min(H * 0.36, spaceFloor(W * 0.5) - 60);
     player.vx = 0;
@@ -1256,13 +1633,17 @@
     intro.bayOpen = 0;
     intro.satOut = 0;
     intro.shipA = 0; // nose up (local -y)
-    const px = W * 0.5;
-    const py = surfaceY(px) - 48;
-    intro.shipX = px;
-    intro.shipY = py;
+    // Pin land under the pad: Starbase lon at top of limb, freeze rotation for cinematic
+    if (landPatches.length === 0) initEarthSites();
+    alignStarbaseToPad();
+    updateEarthSites(0, true);
+    const pad = starbasePos(0);
+    const ship = starbasePos(48);
+    intro.shipX = ship.x;
+    intro.shipY = ship.y;
     player.arrayOpen = 0;
-    player.x = px;
-    player.y = py - 40;
+    player.x = ship.x;
+    player.y = ship.y - 40;
     player.trail = [];
     setIntroCaption('Starbase · Starship bereit zum Start');
     introUi.classList.add('show');
@@ -1298,8 +1679,13 @@
   function updateIntro(dt) {
     intro.t += dt;
     intro.stageT += dt;
-    const orbitY = Math.min(H * 0.34, spaceFloor(W * 0.5) - 70);
-    const padX = W * 0.5;
+    // Keep Starbase centered on land for the whole cinematic
+    alignStarbaseToPad();
+    updateEarthSites(0, true);
+    const pad = starbasePos(0);
+    const shipOnPad = starbasePos(48);
+    const padX = pad.x;
+    const orbitY = Math.min(H * 0.34, spaceFloor(padX) - 70);
 
     const advance = (next, caption) => {
       intro.stage = next;
@@ -1308,7 +1694,7 @@
     };
 
     // padY: ship center above surface (engines extend ~30px down)
-    const shipPadY = surfaceY(padX) - 48;
+    const shipPadY = shipOnPad.y;
 
     if (intro.stage === 'pad') {
       intro.shipX = padX;
@@ -1547,6 +1933,8 @@
     running = false;
     introActive = false;
     deathReason = reason;
+    endOrbitEvent();
+    if (comboHudEl) comboHudEl.classList.remove('show');
     shake = 12;
     AudioFX.hit();
     AudioFX.linkHum(false);
@@ -1567,7 +1955,8 @@
       `<li>Modus: <strong>${diffCfg.label}</strong></li>` +
       `<li>Überlebenszeit: <strong>${gameTime.toFixed(1)} s</strong></li>` +
       `<li>Orbit-Stress: <strong>${difficulty.toFixed(1)}</strong></li>` +
-      `<li>Aktive Links (Ende): <strong>${activeSatLinks + activeTermLinks + activeGroundLinks}</strong></li>`;
+      `<li>Max-Combo: <strong>×${maxCombo}</strong></li>` +
+      `<li>Aktive Links (Ende): <strong>${activeSatLinks + activeTermLinks + activeGroundLinks + activeStarbaseLink + activeSpecialLinks}</strong></li>`;
 
     overlay.classList.remove('hidden');
     startCard.style.display = 'none';
@@ -1578,12 +1967,23 @@
 
   function updateHud() {
     scoreEl.textContent = formatScore(score);
-    let multi = 1 + activeSatLinks * 0.35 + activeTermLinks * 0.5 + activeGroundLinks * 0.8;
+    let multi = 1 + activeSatLinks * 0.35 + activeTermLinks * 0.5 + activeGroundLinks * 0.8
+      + activeStarbaseLink * 1.1 + activeSpecialLinks * 0.9;
     if (hasEffect('boost')) multi *= 2;
+    multi *= eventMods.scoreMul || 1;
+    if (combo >= 3) multi *= 1 + Math.min(0.6, (combo - 2) * 0.04);
     multiEl.textContent = multi.toFixed(1);
     satLinksEl.textContent = String(activeSatLinks);
     termLinksEl.textContent = String(activeTermLinks);
-    groundLinksEl.textContent = String(activeGroundLinks);
+    groundLinksEl.textContent = String(activeGroundLinks + activeStarbaseLink);
+    if (comboHudEl && comboValEl) {
+      if (combo >= 2 && running) {
+        comboValEl.textContent = `×${combo}`;
+        comboHudEl.classList.add('show');
+      } else {
+        comboHudEl.classList.remove('show');
+      }
+    }
   }
 
   // ——— Input ———
@@ -1675,9 +2075,9 @@
       if (toastTimer <= 0) toastEl.classList.remove('show');
     }
 
-    // Earth always rotates (menu + gameplay)
+    // Earth rotates in menu + gameplay; frozen during intro so Starbase stays on land under the pad
     const earthDt = hasEffect('slowmo') && running ? dt * 0.45 : dt;
-    updateEarthSites(earthDt);
+    if (!introActive) updateEarthSites(earthDt, false);
     for (const s of stars) s.tw += dt * 2;
 
     if (introActive) {
@@ -1704,11 +2104,13 @@
     }
     if (effectChanged || gameTime % 0.2 < dt) renderPowerHud();
 
+    updateOrbitEvents(dt);
+
     const slowFactor = hasEffect('slowmo') ? 0.4 : 1;
-    const rangeBonus = hasEffect('magnet') ? 1.55 : 1;
+    const rangeBonus = (hasEffect('magnet') ? 1.55 : 1) * (eventMods.rangeMul || 1);
 
     // Player control — exclusive modes (keyboard XOR pointer)
-    const speed = (320 + difficulty * 12) * diffCfg.playerSpeed;
+    const speed = (320 + difficulty * 12) * diffCfg.playerSpeed * (hasEffect('overclock') ? 1.45 : 1);
     let ax = 0, ay = 0;
     if (controlMode === 'keyboard') {
       if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
@@ -1761,11 +2163,13 @@
     spawnSatT -= dt;
     spawnPowerT -= dt;
 
-    const debrisRate = Math.max(0.14, (0.85 - difficulty * 0.05) / diffCfg.debrisMul);
+    const debrisMulNow = diffCfg.debrisMul * (eventMods.debrisMul || 1);
+    const debrisRate = Math.max(0.1, (0.85 - difficulty * 0.05) / debrisMulNow);
     const satRate = Math.max(0.4, (1.8 - difficulty * 0.06) / diffCfg.satMul);
     if (spawnDebrisT <= 0) {
       spawnDebris();
-      if (Math.random() < (0.35 + difficulty * 0.04) * diffCfg.debrisMul) spawnDebris();
+      if (Math.random() < (0.35 + difficulty * 0.04) * debrisMulNow) spawnDebris();
+      if ((eventMods.debrisMul || 1) > 1.5 && Math.random() < 0.55) spawnDebris();
       spawnDebrisT = debrisRate * rand(0.7, 1.2);
     }
     if (spawnSatT <= 0) {
@@ -1893,6 +2297,79 @@
       }
     }
 
+    // Starbase — super-gateway when its land mass is on the limb
+    activeStarbaseLink = 0;
+    if (STARBASE.visible) {
+      const SB_RANGE = 260 * rangeBonus;
+      const d = dist(player.x, player.y, STARBASE.x, STARBASE.y);
+      const horiz = Math.abs(player.x - STARBASE.x);
+      if (d < SB_RANGE && horiz < SB_RANGE * 0.9 && player.y < STARBASE.y) {
+        activeStarbaseLink = 1;
+        STARBASE.linked = true;
+        lasers.push({
+          x1: player.x, y1: player.y, x2: STARBASE.x, y2: STARBASE.y,
+          type: 'starbase', strength: 1 - d / SB_RANGE,
+        });
+      }
+    }
+
+    // Specials: ISS (link bonus, no collision) · Comet (collect for score)
+    activeSpecialLinks = 0;
+    for (let i = specials.length - 1; i >= 0; i--) {
+      const s = specials[i];
+      s.x += s.vx * dt * slowFactor;
+      s.y += s.vy * dt * slowFactor;
+      s.life -= dt;
+      s.phase = (s.phase || 0) + dt * 3;
+      s.linked = false;
+
+      if (s.kind === 'comet') {
+        s.trail = s.trail || [];
+        s.trail.push({ x: s.x, y: s.y, t: 0.35 });
+        if (s.trail.length > 14) s.trail.shift();
+        for (const t of s.trail) t.t -= dt;
+        if (Math.random() < dt * 28) {
+          particles.push({
+            x: s.x, y: s.y,
+            vx: -s.vx * 0.1 + rand(-20, 20),
+            vy: -s.vy * 0.1 + rand(-10, 20),
+            life: rand(0.25, 0.55), max: 0.55, r: rand(1.5, 3.5),
+            color: Math.random() < 0.5 ? '#c084fc' : '#e8f4ff',
+          });
+        }
+        if (dist(player.x, player.y, s.x, s.y) < player.r + s.r + 6) {
+          scoreAcc += 180 * diffCfg.scoreMul * (eventMods.scoreMul || 1);
+          score = scoreAcc;
+          burst(s.x, s.y, '#c084fc', 28, 200);
+          burst(s.x, s.y, '#ffd166', 12, 140);
+          showToast('💫 Komet eingesammelt! +180');
+          AudioFX.pickup();
+          specials.splice(i, 1);
+          continue;
+        }
+      } else if (s.kind === 'iss') {
+        const ISS_RANGE = 200 * rangeBonus;
+        const d = dist(player.x, player.y, s.x, s.y);
+        if (d < ISS_RANGE) {
+          activeSpecialLinks++;
+          s.linked = true;
+          lasers.push({
+            x1: player.x, y1: player.y, x2: s.x, y2: s.y,
+            type: 'iss', strength: 1 - d / ISS_RANGE,
+          });
+        }
+      }
+
+      if (
+        s.life <= 0 ||
+        s.x < -120 || s.x > W + 120 ||
+        s.y < -100 || s.y > H + 80 ||
+        s.y > spaceFloor(s.x) + 20
+      ) {
+        specials.splice(i, 1);
+      }
+    }
+
     // Power-ups in space
     for (let i = powerups.length - 1; i >= 0; i--) {
       const p = powerups[i];
@@ -1918,20 +2395,43 @@
       }
     }
 
+    // Combo: continuous links build a multiplier; breaks after a short gap
+    const totalLinks =
+      activeSatLinks + activeTermLinks + activeGroundLinks +
+      activeStarbaseLink + activeSpecialLinks;
+    if (totalLinks > 0) {
+      comboTimer = 1.6;
+      const prev = combo;
+      combo = Math.min(99, combo + dt * (1.2 + totalLinks * 0.35));
+      const cFloor = Math.floor(combo);
+      if (cFloor >= 5 && cFloor % 5 === 0 && Math.floor(prev) < cFloor) {
+        showToast(`🔥 Combo ×${cFloor}!`);
+        AudioFX.beep(520 + cFloor * 20, 0.08, 'sine', 0.07, 900);
+      }
+      if (cFloor > maxCombo) maxCombo = cFloor;
+    } else {
+      comboTimer -= dt;
+      if (comboTimer <= 0) combo = Math.max(0, combo - dt * 4);
+    }
+
     // Link sounds
-    const totalLinks = activeSatLinks + activeTermLinks + activeGroundLinks;
     AudioFX.linkHum(totalLinks > 0);
     if (totalLinks > lastLinkCount) AudioFX.link();
     lastLinkCount = totalLinks;
 
     // Score
-    let multi = 1 + activeSatLinks * 0.35 + activeTermLinks * 0.5 + activeGroundLinks * 0.8;
+    let multi = 1 + activeSatLinks * 0.35 + activeTermLinks * 0.5 + activeGroundLinks * 0.8
+      + activeStarbaseLink * 1.1 + activeSpecialLinks * 0.9;
     if (hasEffect('boost')) multi *= 2;
+    multi *= eventMods.scoreMul || 1;
+    if (combo >= 3) multi *= 1 + Math.min(0.6, (combo - 2) * 0.04);
     const base = 12;
     const linkBonus =
       activeSatLinks * 18 +
       activeTermLinks * 28 +
-      activeGroundLinks * 45;
+      activeGroundLinks * 45 +
+      activeStarbaseLink * 70 +
+      activeSpecialLinks * 55;
     scoreAcc += (base + linkBonus) * multi * diffCfg.scoreMul * dt;
     score = scoreAcc;
 
@@ -2003,7 +2503,7 @@
     ctx.fillStyle = night;
     ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
-    // Land masses rotating with Earth
+    // Land masses rotating with Earth (Starbase patches are forced coastal land)
     for (const land of landPatches) {
       const a = -Math.PI / 2 + land.lon + EARTH.rot;
       // only draw patches near visible limb for performance
@@ -2017,14 +2517,21 @@
       ctx.rotate(a + Math.PI / 2);
       const lw = R * land.w;
       const lh = R * land.h;
-      const green = Math.floor(80 + land.shade * 70);
-      const brow = Math.floor(50 + land.shade * 40);
-      ctx.fillStyle = `rgb(${brow},${green},${40 + land.shade * 30})`;
+      if (land.starbase) {
+        // Gulf-coast tan/green pad region so Starbase never sits on open ocean
+        ctx.fillStyle = `rgb(${Math.floor(95 + land.shade * 40)},${Math.floor(110 + land.shade * 45)},${Math.floor(55 + land.shade * 25)})`;
+      } else {
+        const green = Math.floor(80 + land.shade * 70);
+        const brow = Math.floor(50 + land.shade * 40);
+        ctx.fillStyle = `rgb(${brow},${green},${40 + land.shade * 30})`;
+      }
       ctx.beginPath();
       ctx.ellipse(0, -R * 0.96, lw, lh, land.lon * 0.4, 0, Math.PI * 2);
       ctx.fill();
       // simple inland highlight
-      ctx.fillStyle = `rgba(90, 150, 70, ${0.25 * land.shade})`;
+      ctx.fillStyle = land.starbase
+        ? `rgba(140, 150, 80, ${0.3 * land.shade})`
+        : `rgba(90, 150, 70, ${0.25 * land.shade})`;
       ctx.beginPath();
       ctx.ellipse(-lw * 0.15, -R * 0.96, lw * 0.45, lh * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2075,6 +2582,8 @@
       sat: ['rgba(61,214,255,', 'rgba(120,230,255,'],
       term: ['rgba(93,255,154,', 'rgba(160,255,200,'],
       ground: ['rgba(255,209,102,', 'rgba(255,230,160,'],
+      starbase: ['rgba(255,138,92,', 'rgba(255,209,102,'],
+      iss: ['rgba(232,244,255,', 'rgba(200,220,255,'],
     };
     const c = colors[l.type] || colors.sat;
     const a = 0.25 + l.strength * 0.55;
@@ -2162,16 +2671,22 @@
     ctx.restore();
   }
 
-  function drawStarbase(x, y) {
+  function drawStarbase(x, y, ang, linked) {
     ctx.save();
     ctx.translate(x, y);
-    // pad
-    ctx.fillStyle = '#3a3a42';
+    if (ang != null) ctx.rotate(ang);
+    // coastal pad sits on land (oriented with surface normal)
+    ctx.fillStyle = linked ? '#4a4030' : '#3a3a42';
     ctx.fillRect(-36, -4, 72, 10);
     ctx.fillStyle = '#2a2a30';
     ctx.fillRect(-40, 4, 80, 6);
+    // small land skirt so pad never reads as floating on ocean
+    ctx.fillStyle = 'rgba(70, 110, 55, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 48, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
     // tower / OLM vibe
-    ctx.strokeStyle = '#8a8a98';
+    ctx.strokeStyle = linked ? '#ffd166' : '#8a8a98';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(22, 0);
@@ -2184,15 +2699,86 @@
     ctx.lineTo(8, -28);
     ctx.stroke();
     // flame trench glow
-    ctx.fillStyle = 'rgba(255, 120, 40, 0.15)';
+    ctx.fillStyle = linked
+      ? `rgba(255, 160, 60, ${0.22 + 0.1 * Math.sin(STARBASE.pulse * 4)})`
+      : 'rgba(255, 120, 40, 0.15)';
     ctx.beginPath();
     ctx.ellipse(0, 8, 28, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 209, 102, 0.7)';
+    if (linked) {
+      ctx.fillStyle = `rgba(255, 138, 92, ${0.18 + 0.1 * Math.sin(STARBASE.pulse * 5)})`;
+      ctx.beginPath();
+      ctx.arc(0, -20, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = linked ? 'rgba(255, 209, 102, 0.95)' : 'rgba(255, 209, 102, 0.7)';
     ctx.font = '9px system-ui,sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('STARBASE', 0, 22);
     ctx.restore();
+  }
+
+  function drawSpecial(s) {
+    if (s.kind === 'comet') {
+      if (s.trail) {
+        for (let i = 0; i < s.trail.length; i++) {
+          const t = s.trail[i];
+          if (t.t <= 0) continue;
+          const a = t.t / 0.35;
+          ctx.fillStyle = `rgba(192, 132, 252, ${a * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, 2 + i * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.35, 'rgba(200,160,255,0.85)');
+      g.addColorStop(1, 'rgba(120,80,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    if (s.kind === 'iss') {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      // truss + modules (simplified ISS silhouette)
+      ctx.fillStyle = s.linked ? '#d8e4f0' : '#9aabbc';
+      ctx.fillRect(-22, -4, 44, 8);
+      ctx.fillStyle = s.linked ? '#1a6a88' : '#143a55';
+      ctx.fillRect(-34, -14, 16, 28);
+      ctx.fillRect(18, -14, 16, 28);
+      ctx.strokeStyle = s.linked ? '#3dd6ff' : '#6a8498';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-34, -14, 16, 28);
+      ctx.strokeRect(18, -14, 16, 28);
+      ctx.fillStyle = '#c0c8d0';
+      ctx.beginPath();
+      ctx.roundRect(-8, -7, 16, 14, 2);
+      ctx.fill();
+      if (s.linked) {
+        ctx.strokeStyle = `rgba(232,244,255,${0.35 + 0.2 * Math.sin(s.phase)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = s.linked ? 'rgba(232,244,255,0.9)' : 'rgba(200,220,240,0.55)';
+      ctx.font = '9px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ISS', s.x, s.y - 22);
+    }
   }
 
   function drawStarship(x, y, angle, flame, bayOpen) {
@@ -2579,16 +3165,16 @@
     for (const t of terminals) drawTerminal(t);
     for (const g of grounds) drawGround(g);
 
+    // Starbase always on its land longitude — full intro (no mid-cinematic hide) + limb during play
     if (introActive) {
-      // Starbase visible on pad, launch, return & landing
-      const showBase = (
-        intro.stage === 'pad' || intro.stage === 'launch' ||
-        intro.stage === 'return' || intro.stage === 'land' || intro.stage === 'parked'
-      );
-      if (showBase) {
-        const px = W * 0.5;
-        drawStarbase(px, surfaceY(px) - 6);
-      }
+      const ang = Math.atan2(STARBASE.ny, STARBASE.nx) + Math.PI / 2;
+      drawStarbase(STARBASE.x, STARBASE.y, ang, false);
+    } else if (STARBASE.visible) {
+      const ang = Math.atan2(STARBASE.ny, STARBASE.nx) + Math.PI / 2;
+      drawStarbase(STARBASE.x, STARBASE.y, ang, STARBASE.linked);
+    }
+
+    if (introActive) {
       // Ship during whole intro (hides after game starts)
       if (intro.stage !== 'go') {
         drawStarship(intro.shipX, intro.shipY, intro.shipA, intro.flame, intro.bayOpen);
@@ -2609,18 +3195,35 @@
       for (const d of debris) drawDebris(d);
       for (const p of powerups) drawPowerup(p);
       for (const s of satellites) drawNpcSat(s);
+      for (const s of specials) drawSpecial(s);
 
       drawTrail();
       if (running || startCard.style.display !== 'none') {
-        const linked = activeSatLinks + activeTermLinks + activeGroundLinks > 0;
+        const linked =
+          activeSatLinks + activeTermLinks + activeGroundLinks +
+          activeStarbaseLink + activeSpecialLinks > 0;
         drawPlayerSat(player.x, player.y, player.angle, linked, player.arrayOpen);
         if (running && (linked || hasEffect('magnet'))) {
-          const range = 150 * (hasEffect('magnet') ? 1.55 : 1);
+          const range = 150 * (hasEffect('magnet') ? 1.55 : 1) * (eventMods.rangeMul || 1);
           ctx.strokeStyle = hasEffect('magnet') ? 'rgba(61, 214, 255, 0.15)' : 'rgba(61, 214, 255, 0.08)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(player.x, player.y, range, 0, Math.PI * 2);
           ctx.stroke();
+        }
+      }
+
+      // Soft full-screen tint during timed orbit events
+      if (running && activeEvent) {
+        if (activeEvent.id === 'flare') {
+          ctx.fillStyle = 'rgba(255, 180, 60, 0.05)';
+          ctx.fillRect(0, 0, W, H);
+        } else if (activeEvent.id === 'storm') {
+          ctx.fillStyle = 'rgba(255, 60, 80, 0.04)';
+          ctx.fillRect(0, 0, W, H);
+        } else if (activeEvent.id === 'blackout') {
+          ctx.fillStyle = 'rgba(20, 30, 50, 0.08)';
+          ctx.fillRect(0, 0, W, H);
         }
       }
 
