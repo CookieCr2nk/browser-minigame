@@ -1,5 +1,5 @@
 /* Starlink Orbit — offline service worker */
-const CACHE = 'starlink-orbit-v3';
+const CACHE = 'starlink-orbit-v4';
 const ASSETS = [
   './',
   './index.html',

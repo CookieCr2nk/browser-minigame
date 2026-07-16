@@ -1,127 +1,154 @@
 # Starlink Orbit
 
-Offline-Browsergame im Starlink-Thema: Du steuerst einen **Starlink-Satelliten** im Low Earth Orbit, baust **Laser-Links**, versorgst **Terminals** und **Bodenstationen** — und weichst **Weltraumschrott** sowie anderen Satelliten aus.
+Offline browser game with a **Starlink** theme: you pilot a **Starlink satellite** in low Earth orbit, build **laser links**, serve **user terminals** and **gateways**, dodge **debris** and other sats — and try not to get destroyed.
 
-Läuft in jedem modernen Browser, **ohne Backend** und **ohne Internet** (nach dem ersten Laden als PWA).
+Runs in any modern browser, **no backend**, and **offline** after the first load (PWA).
 
-## Spielen
+> **UI language:** the game itself is in **German**. This README is in **English**.
 
-### Lokal (Datei)
+## Play
 
-Doppelklick auf `index.html` oder:
+### Local (file)
+
+Double-click `index.html`, or:
 
 ```bash
 open index.html
 ```
 
-### Lokal (Server — empfohlen für PWA/Sound)
+### Local server (recommended for PWA / Service Worker)
 
-Service Worker und App-Installation brauchen `http://` oder `https://`:
+Service workers and install prompts need `http://` or `https://`:
 
 ```bash
 cd browser-minigame
 python3 -m http.server 8080
 ```
 
-Dann im Browser: [http://localhost:8080](http://localhost:8080)
+Open [http://localhost:8080](http://localhost:8080).
 
 ### GitHub Pages
 
-Nach Aktivierung unter **Settings → Pages** (Branch `main`, Ordner `/`):
+Enable under **Settings → Pages** (branch `main`, folder `/`):
 
 `https://cookiecr2nk.github.io/browser-minigame/`
 
-## Steuerung
+## Controls
 
-Maus/Touch und Tastatur greifen **nicht gleichzeitig**. Die zuerst genutzte (bzw. zuletzt gewählte) Steuerung gilt exklusiv — Wechsel jederzeit möglich.
+Mouse/touch and keyboard are **exclusive** — they never fight each other. The mode you use last is the active one.
 
-| Eingabe | Aktion |
+| Input | Action |
 |--------|--------|
-| Maus klicken/ziehen oder Touch | **Pointer-Modus:** Satellit folgt dem Zeiger |
-| `WASD` / Pfeiltasten | **Tastatur-Modus:** manuelles Steuern (Maus wird ignoriert) |
-| `M` | Sound an/aus |
-| `Leertaste` / `Enter` | Mission starten (Menü) |
-| 🔊-Button | Sound stummschalten |
+| Mouse click/drag or touch | **Pointer mode:** satellite follows the pointer |
+| `WASD` / arrow keys | **Keyboard mode:** manual thrust (mouse ignored) |
+| `M` | Mute / unmute sound |
+| `Space` / `Enter` | Start mission (menu) · skip intro · retry |
+| `Esc` | Skip intro |
+| 🔊 button | Mute toggle |
 
-## Ziel
+## Mission start (cinematic)
 
-**So lange wie möglich nicht zerstört werden.** Das Spiel ist endlos — die Schwierigkeit steigt mit der Zeit.
+Each run begins with a short sequence (skippable):
 
-### Orbit & Erde
+1. **Starbase** — Starship on the pad  
+2. **Liftoff** — ascent from Starbase  
+3. **Orbit** — Starship reaches LEO  
+4. **Deploy** — Starlink satellite is released  
+5. **Solar arrays** — panels unfold  
+6. **Go** — you take control  
 
-- Die **Erde** ist als rotierender Limbus sichtbar (nur ein Teil des Globus, mit Atmosphäre, Ozeanen und Landmassen).
-- **User-Terminals** und **Gateways** sitzen **fest auf der Erdoberfläche** und drehen mit der Erde mit.
-- Terminals kommen **häufiger** vor; pro Pass/View typischerweise **1–2 Gateways** (wie in der echten Konstellation).
-- Andere Sats fliegen in LEO-Shells vorbei — **ISL-Laser-Links** für Bonus.
+## Difficulty
 
-### Punkte
+Choose **Leicht / Normal / Schwer** on the start screen (saved in `localStorage`):
 
-- Basispunkte für Überlebenszeit
-- Bonus durch **ISL-Laser-Links** zu anderen Starlink-Satelliten
-- Downlink-Bonus über **User-Terminals** und **Gateways** (Satellit muss sie überfliegen)
-- **Multiplikator** steigt mit der Anzahl gleichzeitiger Verbindungen
+| Mode | Effect |
+|------|--------|
+| **Leicht** | Less debris, slower growth, more power-ups, lower score mult |
+| **Normal** | Baseline |
+| **Schwer** | More debris & sats, faster objects, steeper difficulty ramp, higher score mult |
 
-### Gefahren
+High scores are stored **per difficulty**.
 
-| Objekt | Effekt |
+## Goal
+
+**Survive as long as possible.** Endless run — pressure ramps up over time (scaled by difficulty).
+
+### Orbit & Earth
+
+- **Earth** is a rotating limb (partial globe: ocean, land, atmosphere).
+- **User terminals** and **gateways** are fixed on the surface and rotate with Earth.
+- Terminals are common; typically **1–2 gateways** in view at once.
+- Other sats fly LEO shells — **ISL laser links** for bonus points.
+
+### Scoring
+
+- Survival time base points  
+- **ISL** links to other Starlink sats  
+- Downlinks to **user terminals** and **gateways** when you fly over them  
+- Multiplier scales with simultaneous links  
+- Difficulty score multiplier applied  
+
+### Hazards
+
+| Object | Effect |
 |--------|--------|
-| Weltraumschrott | Kollision → Game Over |
-| Andere Starlink-Sats | Zu nah → Game Over; in Reichweite → ISL + Score |
+| Space debris | Collision → game over |
+| Other Starlink sats | Too close → game over; in range → ISL + score |
 
 ### Power-ups
 
-Erscheinen periodisch im Orbit — einsammeln durch Berühren:
+| Icon | Name | Effect |
+|------|------|--------|
+| 🛡 | Schild | Absorbs one hit |
+| 🧲 | Magnet | Longer link range |
+| ⏱ | Zeitlupe | Debris/objects slower |
+| ⚡ | Score-Boost | ×2 score briefly |
+| 💥 | EMP-Puls | Clears nearby debris |
 
-| Icon | Name | Wirkung |
-|------|------|---------|
-| 🛡 | Schild | Absorbiert einen Treffer |
-| 🧲 | Magnet | Größere Link-Reichweite |
-| ⏱ | Zeitlupe | Schrott & Objekte langsamer |
-| ⚡ | Score-Boost | ×2 Score für kurze Zeit |
-| 💥 | EMP-Puls | Zerstört Schrott in der Nähe |
-
-Aktive Power-ups erscheinen unten links mit Restlaufzeit.
+Active power-ups show bottom-left with remaining time.
 
 ## Features
 
-- **Endlos-Orbit** mit steigender Schwierigkeit
-- Laser-Links (cyan), Terminals (grün), Bodenstationen (gold)
-- Power-ups mit HUD und Toast-Meldungen
-- **Web-Audio-SFX** (synthetisch, keine Audio-Dateien)
-- Highscore in `localStorage`
-- **PWA**: Installierbar, Offline-Cache, Vollbild-tauglich
-- Responsive, Touch-tauglich, Safe-Area für Notch/Home-Indicator
+- Starship / Starbase deploy intro  
+- Difficulty levels + per-mode high scores  
+- Endless orbit with rising stress  
+- ISL links (cyan), terminals (green), gateways (gold)  
+- Power-ups, toasts, Web Audio SFX (no audio files)  
+- Exclusive mouse vs keyboard control  
+- PWA: installable, offline cache, fullscreen-capable  
+- Responsive + touch + safe-area insets  
 
-## Projektstruktur
+## Project layout
 
 ```
 browser-minigame/
-├── index.html              # Spiel (HTML + CSS + Canvas/JS)
-├── manifest.webmanifest    # PWA-Manifest (fullscreen)
-├── sw.js                   # Service Worker (Offline-Cache)
-├── icons/                  # App-Icons (192 / 512, maskable)
-├── .nojekyll               # GitHub Pages ohne Jekyll
-└── README.md
+├── index.html              # Game (HTML + CSS + Canvas/JS) — German UI
+├── manifest.webmanifest    # PWA manifest (fullscreen)
+├── sw.js                   # Service worker (offline cache)
+├── icons/                  # App icons (192 / 512, maskable)
+├── .nojekyll               # GitHub Pages without Jekyll
+└── README.md               # This file (English)
 ```
 
-Keine Build-Tools, keine Dependencies — reines Frontend.
+No build tools, no npm dependencies — pure frontend.
 
-## PWA installieren
+## Install as PWA
 
-1. Seite über **HTTPS** oder `localhost` öffnen
-2. Browser-Menü: **App installieren** / **Zum Home-Bildschirm**
-3. Optional erscheint ein Install-Banner im Spiel
+1. Open over **HTTPS** or `localhost`  
+2. Browser menu: **Install app** / **Add to Home Screen**  
+3. Optional in-game install banner  
 
-Nach der Installation startet die App im **Fullscreen/Standalone**-Modus und bleibt offline spielbar.
+Installed builds run fullscreen/standalone and stay playable offline.
 
-## Technik
+## Tech notes
 
-- **Canvas 2D** für Rendering
-- **Web Audio API** für Soundeffekte
-- **Service Worker** + Cache für Offline
-- **Web App Manifest** (`display: fullscreen`)
-- Highscore-Key: `starlink_orbit_hs_v1`
+- **Canvas 2D** rendering  
+- **Web Audio API** for SFX  
+- **Service Worker** + cache  
+- **Web App Manifest** (`display: fullscreen`)  
+- High scores key: `starlink_orbit_hs_v2` (per difficulty)  
+- Difficulty preference: `sl_diff`  
 
-## Lizenz / Hinweis
+## Disclaimer
 
-Fan-Projekt / Minispiel zum Starlink-Thema. Nicht offiziell von SpaceX oder Starlink.
+Fan minigame inspired by Starlink / SpaceX themes. **Not** affiliated with or endorsed by SpaceX or Starlink.

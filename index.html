@@ -231,6 +231,86 @@
 
     .icon-btn.muted { color: var(--muted); opacity: 0.7; }
 
+    .diff-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      text-align: left;
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .diff-btn {
+      flex: 1;
+      border: 1px solid rgba(61, 214, 255, 0.22);
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 10px 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .diff-btn small {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      margin-top: 3px;
+      opacity: 0.75;
+    }
+
+    .diff-btn:hover {
+      border-color: rgba(61, 214, 255, 0.45);
+      color: var(--white);
+    }
+
+    .diff-btn.active {
+      border-color: rgba(61, 214, 255, 0.7);
+      color: var(--cyan);
+      background: rgba(61, 214, 255, 0.1);
+      box-shadow: 0 0 16px rgba(61, 214, 255, 0.15);
+    }
+
+    #introUi {
+      position: fixed;
+      left: 50%;
+      bottom: calc(28px + var(--safe-bottom));
+      transform: translateX(-50%);
+      z-index: 18;
+      pointer-events: none;
+      text-align: center;
+      max-width: 92vw;
+      display: none;
+    }
+
+    #introUi.show { display: block; }
+
+    #introCaption {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--white);
+      text-shadow: 0 2px 16px rgba(0,0,0,0.8);
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    #introSkip {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    #hud.hidden-soft { opacity: 0; transition: opacity 0.3s; }
+    #hud { transition: opacity 0.3s; }
+
     #overlay {
       position: fixed;
       inset: 0;
@@ -448,6 +528,11 @@
   <div id="powerHud"></div>
   <div id="toast"></div>
 
+  <div id="introUi">
+    <div id="introCaption">Starbase · Starship bereit</div>
+    <div id="introSkip">Leertaste / Tippen · Intro überspringen</div>
+  </div>
+
   <div class="hint-bar" id="hintBar">Steuerung wählen: Maus/Touch <strong>oder</strong> WASD/Pfeile (nicht gemischt) · Power-ups · Laser-Links</div>
 
   <div id="installBanner">
@@ -468,12 +553,19 @@
         <li><strong class="c-sat">ISL Laser-Links</strong> zu Nachbarsats = Bonus (wie echte Starlink-Konstellation).</li>
         <li><strong class="c-term">User-Terminals</strong> &amp; <strong class="c-ground">Gateways</strong> sitzen fest auf der rotierenden Erde — überfliegen für Downlink.</li>
         <li><strong class="c-power">Power-ups:</strong> Schild 🛡 · Magnet 🧲 · Zeitlupe ⏱ · Score-Boost ⚡ · EMP 💥</li>
+        <li><strong>Start:</strong> Starship startet von Starbase und deployt dich im Orbit.</li>
         <li><strong>Ziel:</strong> endlos im Orbit überleben.</li>
       </ul>
+      <div class="diff-label">Schwierigkeit</div>
+      <div class="diff-row" id="diffRow" role="group" aria-label="Schwierigkeit">
+        <button type="button" class="diff-btn" data-diff="easy">Leicht<small>weniger Schrott</small></button>
+        <button type="button" class="diff-btn active" data-diff="normal">Normal<small>Standard</small></button>
+        <button type="button" class="diff-btn" data-diff="hard">Schwer<small>hohes Tempo</small></button>
+      </div>
       <div class="btn-row">
         <button class="btn" id="startBtn" type="button">Mission starten</button>
       </div>
-      <p class="meta">Highscore: <span id="highStart">0</span> · Offline PWA · Sound</p>
+      <p class="meta">Highscore (<span id="diffNameStart">Normal</span>): <span id="highStart">0</span> · Offline PWA</p>
     </div>
 
     <div class="card" id="overCard" style="display:none">
@@ -484,8 +576,9 @@
       <ul class="rules" id="overStats"></ul>
       <div class="btn-row">
         <button class="btn" id="retryBtn" type="button">Erneut starten</button>
+        <button class="btn secondary" id="menuBtn" type="button">Menü</button>
       </div>
-      <p class="meta">Highscore: <span id="highOver">0</span></p>
+      <p class="meta">Highscore (<span id="diffNameOver">Normal</span>): <span id="highOver">0</span></p>
     </div>
   </div>
 
@@ -666,10 +759,79 @@
   const highStart = document.getElementById('highStart');
   const highOver = document.getElementById('highOver');
 
-  const HS_KEY = 'starlink_orbit_hs_v1';
-  let highscore = Number(localStorage.getItem(HS_KEY) || 0);
-  highStart.textContent = formatScore(highscore);
-  highOver.textContent = formatScore(highscore);
+  function formatScore(n) {
+    return Math.floor(n).toLocaleString('de-DE');
+  }
+
+  const HS_KEY = 'starlink_orbit_hs_v2';
+  const DIFFS = {
+    easy: {
+      id: 'easy', label: 'Leicht',
+      debrisMul: 0.55, satMul: 0.7, speedMul: 0.8,
+      scoreMul: 0.9, growMul: 0.55, powerMul: 1.25, playerSpeed: 1.05,
+    },
+    normal: {
+      id: 'normal', label: 'Normal',
+      debrisMul: 1, satMul: 1, speedMul: 1,
+      scoreMul: 1, growMul: 1, powerMul: 1, playerSpeed: 1,
+    },
+    hard: {
+      id: 'hard', label: 'Schwer',
+      debrisMul: 1.6, satMul: 1.4, speedMul: 1.35,
+      scoreMul: 1.3, growMul: 1.5, powerMul: 0.8, playerSpeed: 1.08,
+    },
+  };
+  let selectedDiff = localStorage.getItem('sl_diff') || 'normal';
+  if (!DIFFS[selectedDiff]) selectedDiff = 'normal';
+  let diffCfg = DIFFS[selectedDiff];
+
+  function loadHighscores() {
+    try {
+      const raw = localStorage.getItem(HS_KEY);
+      if (raw) {
+        const o = JSON.parse(raw);
+        return {
+          easy: Number(o.easy) || 0,
+          normal: Number(o.normal) || 0,
+          hard: Number(o.hard) || 0,
+        };
+      }
+    } catch (_) {}
+    const legacy = Number(localStorage.getItem('starlink_orbit_hs_v1') || 0);
+    return { easy: 0, normal: legacy, hard: 0 };
+  }
+  let highscores = loadHighscores();
+
+  function saveHighscores() {
+    localStorage.setItem(HS_KEY, JSON.stringify(highscores));
+  }
+
+  function refreshHighscoreUi() {
+    const hs = highscores[selectedDiff] || 0;
+    highStart.textContent = formatScore(hs);
+    highOver.textContent = formatScore(hs);
+    const dn = DIFFS[selectedDiff].label;
+    const a = document.getElementById('diffNameStart');
+    const b = document.getElementById('diffNameOver');
+    if (a) a.textContent = dn;
+    if (b) b.textContent = dn;
+  }
+  refreshHighscoreUi();
+
+  // Difficulty buttons
+  document.querySelectorAll('.diff-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.diff === selectedDiff);
+    btn.addEventListener('click', () => {
+      selectedDiff = btn.dataset.diff;
+      localStorage.setItem('sl_diff', selectedDiff);
+      diffCfg = DIFFS[selectedDiff];
+      document.querySelectorAll('.diff-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.diff === selectedDiff);
+      });
+      refreshHighscoreUi();
+      AudioFX.ui();
+    });
+  });
 
   // ——— Power-up defs ———
   const POWER_TYPES = {
@@ -683,11 +845,12 @@
   // ——— State ———
   let W = 0, H = 0, dpr = 1;
   let running = false;
+  let introActive = false;
   let gameTime = 0;
   let score = 0;
   let scoreAcc = 0;
   let shake = 0;
-  let difficulty = 1;
+  let difficulty = 1; // scales over time during a run
 
   const keys = Object.create(null);
   const pointer = { x: 0, y: 0, active: false };
@@ -700,6 +863,22 @@
 
   const player = {
     x: 0, y: 0, vx: 0, vy: 0, r: 14, angle: 0, trail: [],
+    arrayOpen: 1, // 0..1 solar array deployment
+  };
+
+  const introUi = document.getElementById('introUi');
+  const introCaption = document.getElementById('introCaption');
+  const hudEl = document.getElementById('hud');
+
+  const intro = {
+    t: 0,
+    stageT: 0,
+    stage: 'pad',
+    shipX: 0, shipY: 0, shipA: -Math.PI / 2,
+    flame: 0,
+    bayOpen: 0,
+    satOut: 0,
+    caption: '',
   };
 
   let stars = [];
@@ -737,9 +916,6 @@
   let scoreFlash = 0;
 
   // ——— Utils ———
-  function formatScore(n) {
-    return Math.floor(n).toLocaleString('de-DE');
-  }
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function dist(ax, ay, bx, by) {
@@ -916,7 +1092,7 @@
     const maxY = H * 0.62;
     const edge = Math.floor(Math.random() * 3); // top / left / right
     let x, y, vx, vy;
-    const speed = rand(40, 90) + difficulty * 18;
+    const speed = (rand(40, 90) + difficulty * 18) * diffCfg.speedMul;
     if (edge === 0) { x = rand(0, W); y = -30; vx = rand(-40, 40); vy = speed; }
     else if (edge === 1) { x = W + 30; y = rand(0, maxY); vx = -speed; vy = rand(-20, 25); }
     else { x = -30; y = rand(0, maxY); vx = speed; vy = rand(-20, 25); }
@@ -934,7 +1110,7 @@
     // Constellation shell: mostly along-track (horizontal) at LEO altitudes
     const shellY = rand(H * 0.12, H * 0.52);
     const fromLeft = Math.random() < 0.5;
-    const speed = rand(55, 110) + difficulty * 10;
+    const speed = (rand(55, 110) + difficulty * 10) * diffCfg.speedMul;
     const x = fromLeft ? -40 : W + 40;
     const y = shellY;
     const vx = fromLeft ? speed : -speed;
@@ -1023,6 +1199,7 @@
 
   // ——— Lifecycle ———
   function resetGame() {
+    diffCfg = DIFFS[selectedDiff];
     gameTime = 0;
     score = 0;
     scoreAcc = 0;
@@ -1039,11 +1216,12 @@
     for (const t of terminals) t.linked = false;
     for (const g of grounds) g.linked = false;
     player.x = W * 0.5;
-    player.y = Math.min(H * 0.38, spaceFloor(W * 0.5) - 50);
+    player.y = Math.min(H * 0.36, spaceFloor(W * 0.5) - 60);
     player.vx = 0;
     player.vy = 0;
     player.trail = [];
     player.angle = -Math.PI / 2;
+    player.arrayOpen = 1;
     spawnDebrisT = 0.4;
     spawnSatT = 1.2;
     spawnPowerT = 3.5;
@@ -1061,33 +1239,220 @@
     updateHud();
   }
 
-  function startGame() {
+  function setIntroCaption(text) {
+    intro.caption = text;
+    introCaption.textContent = text;
+  }
+
+  function initIntro() {
+    introActive = true;
+    running = false;
+    intro.t = 0;
+    intro.stageT = 0;
+    intro.stage = 'pad';
+    intro.flame = 0;
+    intro.bayOpen = 0;
+    intro.satOut = 0;
+    intro.shipA = 0; // nose up (local -y)
+    const px = W * 0.5;
+    const py = surfaceY(px) - 48;
+    intro.shipX = px;
+    intro.shipY = py;
+    player.arrayOpen = 0;
+    player.x = px;
+    player.y = py - 40;
+    player.trail = [];
+    setIntroCaption('Starbase · Starship bereit zum Start');
+    introUi.classList.add('show');
+    hudEl.classList.add('hidden-soft');
+    hintBar.classList.add('hidden');
+  }
+
+  function finishIntroToPlay() {
+    introActive = false;
+    introUi.classList.remove('show');
+    player.x = W * 0.5;
+    player.y = Math.min(H * 0.36, spaceFloor(W * 0.5) - 60);
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    player.arrayOpen = 1;
+    pointer.x = player.x;
+    pointer.y = player.y;
+    running = true;
+    hudEl.classList.remove('hidden-soft');
+    hintBar.classList.remove('hidden');
+    setTimeout(() => hintBar.classList.add('hidden'), 4500);
+    showToast('Orbit freigegeben · Überlebe!');
+    AudioFX.beep(520, 0.1, 'sine', 0.08, 880);
+  }
+
+  function skipIntro() {
+    if (!introActive) return;
+    AudioFX.ui();
+    finishIntroToPlay();
+  }
+
+  function updateIntro(dt) {
+    intro.t += dt;
+    intro.stageT += dt;
+    const orbitY = Math.min(H * 0.34, spaceFloor(W * 0.5) - 70);
+    const padX = W * 0.5;
+
+    const advance = (next, caption) => {
+      intro.stage = next;
+      intro.stageT = 0;
+      if (caption) setIntroCaption(caption);
+    };
+
+    // padY: ship center above surface (engines extend ~30px down)
+    const shipPadY = surfaceY(padX) - 48;
+
+    if (intro.stage === 'pad') {
+      intro.shipX = padX;
+      intro.shipY = shipPadY;
+      intro.shipA = 0;
+      intro.flame = 0.15 + 0.1 * Math.sin(intro.t * 8);
+      if (intro.stageT > 1.6) {
+        advance('launch', 'Starship · Liftoff von Starbase');
+        AudioFX.beep(80, 0.4, 'sawtooth', 0.12, 40);
+        AudioFX.noise(0.35, 0.18);
+      }
+    } else if (intro.stage === 'launch') {
+      intro.flame = 1;
+      const p = clamp(intro.stageT / 2.0, 0, 1);
+      const ease = p * p;
+      intro.shipY = shipPadY - ease * (shipPadY - H * 0.55);
+      intro.shipX = padX + Math.sin(intro.stageT * 3) * 2;
+      intro.shipA = Math.sin(intro.stageT * 2) * 0.03;
+      if (Math.random() < dt * 40) {
+        particles.push({
+          x: intro.shipX + rand(-4, 4),
+          y: intro.shipY + 32,
+          vx: rand(-30, 30),
+          vy: rand(40, 120),
+          life: rand(0.3, 0.7),
+          max: 0.7,
+          r: rand(2, 5),
+          color: Math.random() < 0.5 ? '#ffaa44' : '#ff6633',
+        });
+      }
+      if (intro.stageT > 2.0) advance('climb', 'Ascent · Max-Q · auf dem Weg zum Orbit');
+    } else if (intro.stage === 'climb') {
+      intro.flame = 0.85;
+      const p = clamp(intro.stageT / 2.4, 0, 1);
+      intro.shipY = H * 0.55 - p * (H * 0.55 - orbitY - 10);
+      intro.shipX = padX + Math.sin(intro.stageT * 1.2) * 8;
+      intro.shipA = 0.12 + p * 0.25; // pitch toward horizon
+      if (Math.random() < dt * 25) {
+        particles.push({
+          x: intro.shipX + rand(-3, 3),
+          y: intro.shipY + 30,
+          vx: rand(-20, 20),
+          vy: rand(30, 90),
+          life: 0.4,
+          max: 0.4,
+          r: rand(1.5, 4),
+          color: '#ff8844',
+        });
+      }
+      if (intro.stageT > 2.4) {
+        advance('orbit', 'LEO · Starship im Orbit');
+        AudioFX.beep(200, 0.15, 'triangle', 0.06, 400);
+      }
+    } else if (intro.stage === 'orbit') {
+      intro.flame = 0.12;
+      intro.shipX = padX + Math.sin(intro.stageT * 0.8) * 6;
+      intro.shipY = orbitY + 20 + Math.cos(intro.stageT * 0.9) * 4;
+      intro.shipA = Math.PI / 2 * 0.55; // belly-ish for deploy look
+      intro.bayOpen = clamp(intro.stageT / 1.2, 0, 1);
+      if (intro.stageT > 1.5) {
+        advance('deploy', 'Deploy · Starlink-Satellit freigegeben');
+        AudioFX.pickup();
+      }
+    } else if (intro.stage === 'deploy') {
+      intro.flame = 0.05;
+      intro.bayOpen = 1;
+      intro.shipX = padX + 20 + intro.stageT * 35;
+      intro.shipY = orbitY + 24 + intro.stageT * 6;
+      intro.shipA = 0.9 + intro.stageT * 0.1;
+      const p = clamp(intro.stageT / 1.6, 0, 1);
+      intro.satOut = p;
+      player.x = padX + (1 - p) * 30;
+      player.y = orbitY + 16 * (1 - p);
+      player.angle = 0;
+      player.arrayOpen = 0;
+      if (intro.stageT > 1.6) {
+        advance('arrays', 'Solar Arrays · entfalten…');
+        AudioFX.beep(300, 0.2, 'sine', 0.07, 700);
+      }
+    } else if (intro.stage === 'arrays') {
+      intro.shipX += 45 * dt;
+      intro.shipY += 10 * dt;
+      intro.shipA += 0.15 * dt;
+      intro.flame = 0;
+      player.x = padX;
+      player.y = orbitY;
+      player.angle = 0;
+      player.arrayOpen = clamp(intro.stageT / 1.5, 0, 1);
+      if (intro.stageT > 1.7) {
+        advance('go', 'Mission freigegeben');
+      }
+    } else if (intro.stage === 'go') {
+      player.arrayOpen = 1;
+      player.x = padX;
+      player.y = orbitY;
+      if (intro.stageT > 0.7) finishIntroToPlay();
+    }
+
+    // particles always during intro
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.98;
+      p.vy *= 0.98;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  /** Menu → cinematic intro → play */
+  function startMission() {
     AudioFX.resume();
     AudioFX.start();
     tryFullscreen();
     resetGame();
-    running = true;
     overlay.classList.add('hidden');
     startCard.style.display = 'none';
     overCard.style.display = 'none';
     installBanner.classList.remove('show');
-    hintBar.classList.remove('hidden');
-    setTimeout(() => hintBar.classList.add('hidden'), 4500);
+    initIntro();
+  }
+
+  function showMenu() {
+    running = false;
+    introActive = false;
+    introUi.classList.remove('show');
+    hudEl.classList.remove('hidden-soft');
+    overlay.classList.remove('hidden');
+    startCard.style.display = 'block';
+    overCard.style.display = 'none';
+    refreshHighscoreUi();
   }
 
   function gameOver(reason) {
     if (!running) return;
     if (hasEffect('shield')) {
-      // absorb one hit
       effects.shield = 0;
       renderPowerHud();
       AudioFX.beep(300, 0.1, 'triangle', 0.1, 100);
       burst(player.x, player.y, '#5dff9a', 20, 180);
       showToast('🛡 Schild absorbiert Treffer!');
-      // knock debris away
       return;
     }
     running = false;
+    introActive = false;
     deathReason = reason;
     shake = 12;
     AudioFX.hit();
@@ -1096,24 +1461,26 @@
     burst(player.x, player.y, '#ff4d6a', 25, 160);
     burst(player.x, player.y, '#ffffff', 20, 100);
 
-    if (score > highscore) {
-      highscore = Math.floor(score);
-      localStorage.setItem(HS_KEY, String(highscore));
+    const prev = highscores[selectedDiff] || 0;
+    if (score > prev) {
+      highscores[selectedDiff] = Math.floor(score);
+      saveHighscores();
     }
-    highStart.textContent = formatScore(highscore);
-    highOver.textContent = formatScore(highscore);
+    refreshHighscoreUi();
 
     document.getElementById('finalScore').textContent = formatScore(score);
     document.getElementById('overDetail').textContent = reason;
     document.getElementById('overStats').innerHTML =
+      `<li>Modus: <strong>${diffCfg.label}</strong></li>` +
       `<li>Überlebenszeit: <strong>${gameTime.toFixed(1)} s</strong></li>` +
-      `<li>Schwierigkeit: <strong>${difficulty.toFixed(1)}</strong></li>` +
+      `<li>Orbit-Stress: <strong>${difficulty.toFixed(1)}</strong></li>` +
       `<li>Aktive Links (Ende): <strong>${activeSatLinks + activeTermLinks + activeGroundLinks}</strong></li>`;
 
     overlay.classList.remove('hidden');
     startCard.style.display = 'none';
     overCard.style.display = 'block';
     powerHud.innerHTML = '';
+    hudEl.classList.remove('hidden-soft');
   }
 
   function updateHud() {
@@ -1142,11 +1509,16 @@
       setControlMode('keyboard');
     }
     if (e.code === 'Space' || e.code === 'Enter') {
-      if (!running && !overlay.classList.contains('hidden')) {
-        e.preventDefault();
-        startGame();
+      e.preventDefault();
+      if (introActive) {
+        skipIntro();
+      } else if (!running && !overlay.classList.contains('hidden') && startCard.style.display !== 'none') {
+        startMission();
+      } else if (!running && overCard.style.display !== 'none') {
+        startMission();
       }
     }
+    if (e.code === 'Escape' && introActive) skipIntro();
     if (e.code === 'KeyM') {
       AudioFX.resume();
       AudioFX.setMuted(!AudioFX.muted);
@@ -1161,9 +1533,13 @@
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    // Ignore UI clicks (sound button etc. are outside canvas)
     canvas.setPointerCapture(e.pointerId);
     setPointer(e.clientX, e.clientY);
+    if (introActive) {
+      skipIntro();
+      AudioFX.resume();
+      return;
+    }
     if (running) {
       setControlMode('pointer');
       pointer.active = true;
@@ -1195,8 +1571,9 @@
     for (const k of Object.keys(keys)) keys[k] = false;
   });
 
-  document.getElementById('startBtn').addEventListener('click', () => { AudioFX.resume(); startGame(); });
-  document.getElementById('retryBtn').addEventListener('click', () => { AudioFX.resume(); startGame(); });
+  document.getElementById('startBtn').addEventListener('click', () => { AudioFX.resume(); startMission(); });
+  document.getElementById('retryBtn').addEventListener('click', () => { AudioFX.resume(); startMission(); });
+  document.getElementById('menuBtn').addEventListener('click', () => { AudioFX.resume(); AudioFX.ui(); showMenu(); });
 
   // ——— Update ———
   function update(dt) {
@@ -1210,10 +1587,15 @@
     updateEarthSites(earthDt);
     for (const s of stars) s.tw += dt * 2;
 
+    if (introActive) {
+      updateIntro(dt);
+      return;
+    }
+
     if (!running) return;
 
     gameTime += dt;
-    difficulty = 1 + gameTime * 0.035;
+    difficulty = 1 + gameTime * 0.035 * diffCfg.growMul;
     if (shake > 0) shake = Math.max(0, shake - dt * 30);
 
     // Effect timers
@@ -1233,7 +1615,7 @@
     const rangeBonus = hasEffect('magnet') ? 1.55 : 1;
 
     // Player control — exclusive modes (keyboard XOR pointer)
-    const speed = 320 + difficulty * 12;
+    const speed = (320 + difficulty * 12) * diffCfg.playerSpeed;
     let ax = 0, ay = 0;
     if (controlMode === 'keyboard') {
       if (keys['ArrowLeft'] || keys['KeyA']) ax -= 1;
@@ -1286,11 +1668,11 @@
     spawnSatT -= dt;
     spawnPowerT -= dt;
 
-    const debrisRate = Math.max(0.18, 0.85 - difficulty * 0.05);
-    const satRate = Math.max(0.55, 1.8 - difficulty * 0.06);
+    const debrisRate = Math.max(0.14, (0.85 - difficulty * 0.05) / diffCfg.debrisMul);
+    const satRate = Math.max(0.4, (1.8 - difficulty * 0.06) / diffCfg.satMul);
     if (spawnDebrisT <= 0) {
       spawnDebris();
-      if (Math.random() < 0.35 + difficulty * 0.04) spawnDebris();
+      if (Math.random() < (0.35 + difficulty * 0.04) * diffCfg.debrisMul) spawnDebris();
       spawnDebrisT = debrisRate * rand(0.7, 1.2);
     }
     if (spawnSatT <= 0) {
@@ -1299,7 +1681,7 @@
     }
     if (spawnPowerT <= 0) {
       spawnPowerup();
-      spawnPowerT = rand(6, 11) / Math.sqrt(Math.max(1, difficulty * 0.7));
+      spawnPowerT = (rand(6, 11) / Math.sqrt(Math.max(1, difficulty * 0.7))) / diffCfg.powerMul;
     }
 
     // Stars drift (parallax), wrap before earth limb
@@ -1457,7 +1839,7 @@
       activeSatLinks * 18 +
       activeTermLinks * 28 +
       activeGroundLinks * 45;
-    scoreAcc += (base + linkBonus) * multi * dt;
+    scoreAcc += (base + linkBonus) * multi * diffCfg.scoreMul * dt;
     score = scoreAcc;
 
     // Particles
@@ -1626,12 +2008,13 @@
     ctx.restore();
   }
 
-  function drawPlayerSat(x, y, angle, linked) {
+  function drawPlayerSat(x, y, angle, linked, arrayOpen) {
+    const ao = arrayOpen == null ? 1 : clamp(arrayOpen, 0, 1);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    if (hasEffect('shield')) {
+    if (hasEffect('shield') && running) {
       ctx.strokeStyle = `rgba(93, 255, 154, ${0.35 + 0.25 * Math.sin(earthPulse * 6)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1641,15 +2024,22 @@
       ctx.fill();
     }
 
-    ctx.fillStyle = linked ? '#1a6a88' : '#143a55';
-    ctx.strokeStyle = linked ? '#3dd6ff' : '#2a6a90';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.rect(-28, -6, 14, 12); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.rect(14, -6, 14, 12); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(100, 200, 255, 0.35)';
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.moveTo(-28 + i * 5, -6); ctx.lineTo(-28 + i * 5, 6); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(14 + i * 5, -6); ctx.lineTo(14 + i * 5, 6); ctx.stroke();
+    // Solar arrays (deploy length 0→1)
+    const panelW = 14 * ao;
+    if (panelW > 0.5) {
+      ctx.fillStyle = linked ? '#1a6a88' : '#143a55';
+      ctx.strokeStyle = linked ? '#3dd6ff' : '#2a6a90';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.rect(-8 - panelW, -6, panelW, 12); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(8, -6, panelW, 12); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(100, 200, 255, 0.35)';
+      const segs = Math.max(1, Math.floor(3 * ao));
+      for (let i = 0; i < segs; i++) {
+        const lx = -8 - panelW + (panelW / segs) * i;
+        const rx = 8 + (panelW / segs) * i;
+        ctx.beginPath(); ctx.moveTo(lx, -6); ctx.lineTo(lx, 6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(rx, -6); ctx.lineTo(rx, 6); ctx.stroke();
+      }
     }
 
     const body = ctx.createLinearGradient(-8, -8, 8, 8);
@@ -1663,7 +2053,7 @@
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = hasEffect('boost') ? '#ffd166' : '#3dd6ff';
+    ctx.fillStyle = hasEffect('boost') && running ? '#ffd166' : '#3dd6ff';
     ctx.shadowColor = ctx.fillStyle;
     ctx.shadowBlur = linked ? 16 : 8;
     ctx.beginPath();
@@ -1676,6 +2066,126 @@
     ctx.beginPath();
     ctx.arc(0, 9, 5, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStarbase(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    // pad
+    ctx.fillStyle = '#3a3a42';
+    ctx.fillRect(-36, -4, 72, 10);
+    ctx.fillStyle = '#2a2a30';
+    ctx.fillRect(-40, 4, 80, 6);
+    // tower / OLM vibe
+    ctx.strokeStyle = '#8a8a98';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(22, -55);
+    ctx.lineTo(30, -55);
+    ctx.lineTo(30, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(22, -40);
+    ctx.lineTo(8, -28);
+    ctx.stroke();
+    // flame trench glow
+    ctx.fillStyle = 'rgba(255, 120, 40, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 28, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 209, 102, 0.7)';
+    ctx.font = '9px system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('STARBASE', 0, 22);
+    ctx.restore();
+  }
+
+  function drawStarship(x, y, angle, flame, bayOpen) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // flap / bay (side cargo suggestion)
+    if (bayOpen > 0.05) {
+      ctx.strokeStyle = 'rgba(200,210,220,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(6, -8);
+      ctx.lineTo(6 + bayOpen * 14, -18);
+      ctx.stroke();
+    }
+
+    // body (stainless steel vibe)
+    const g = ctx.createLinearGradient(-10, 0, 10, 0);
+    g.addColorStop(0, '#6a7078');
+    g.addColorStop(0.5, '#d8dde4');
+    g.addColorStop(1, '#8a9098');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -36);
+    ctx.lineTo(9, -20);
+    ctx.lineTo(10, 22);
+    ctx.lineTo(0, 30);
+    ctx.lineTo(-10, 22);
+    ctx.lineTo(-9, -20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // forward flaps
+    ctx.fillStyle = '#b0b6be';
+    ctx.beginPath();
+    ctx.moveTo(-9, -8);
+    ctx.lineTo(-18, 4);
+    ctx.lineTo(-9, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(9, -8);
+    ctx.lineTo(18, 4);
+    ctx.lineTo(9, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // aft flaps
+    ctx.beginPath();
+    ctx.moveTo(-10, 16);
+    ctx.lineTo(-20, 28);
+    ctx.lineTo(-8, 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(10, 16);
+    ctx.lineTo(20, 28);
+    ctx.lineTo(8, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // windows
+    ctx.fillStyle = '#1a2530';
+    ctx.fillRect(-3, -22, 6, 4);
+
+    // engine plume
+    if (flame > 0.05) {
+      const fl = 18 + flame * 28 + Math.random() * 6;
+      const fg = ctx.createLinearGradient(0, 28, 0, 28 + fl);
+      fg.addColorStop(0, `rgba(255,255,220,${0.9 * flame})`);
+      fg.addColorStop(0.35, `rgba(255,160,40,${0.7 * flame})`);
+      fg.addColorStop(1, 'rgba(255,40,0,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(-7, 28);
+      ctx.lineTo(7, 28);
+      ctx.lineTo(3 + Math.random() * 2, 28 + fl);
+      ctx.lineTo(-3 - Math.random() * 2, 28 + fl * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -1976,30 +2486,44 @@
     for (const t of terminals) drawTerminal(t);
     for (const g of grounds) drawGround(g);
 
-    if (!running && startCard.style.display !== 'none') drawIdleScene();
-
-    // Downlinks + ISL above earth
-    for (const l of lasers) drawLaser(l);
-    for (const d of debris) drawDebris(d);
-    for (const p of powerups) drawPowerup(p);
-    for (const s of satellites) drawNpcSat(s);
-
-    drawTrail();
-    if (running || startCard.style.display !== 'none') {
-      const linked = activeSatLinks + activeTermLinks + activeGroundLinks > 0;
-      drawPlayerSat(player.x, player.y, player.angle, linked);
-      if (running && (linked || hasEffect('magnet'))) {
-        const range = 150 * (hasEffect('magnet') ? 1.55 : 1);
-        ctx.strokeStyle = hasEffect('magnet') ? 'rgba(61, 214, 255, 0.15)' : 'rgba(61, 214, 255, 0.08)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(player.x, player.y, range, 0, Math.PI * 2);
-        ctx.stroke();
+    if (introActive) {
+      // Starbase pad only early in sequence
+      if (intro.stage === 'pad' || intro.stage === 'launch') {
+        const px = W * 0.5;
+        drawStarbase(px, surfaceY(px) - 6);
       }
-    }
+      drawStarship(intro.shipX, intro.shipY, intro.shipA, intro.flame, intro.bayOpen);
+      // Show sat after deploy starts
+      if (intro.stage === 'deploy' || intro.stage === 'arrays' || intro.stage === 'go') {
+        drawPlayerSat(player.x, player.y, player.angle, false, player.arrayOpen);
+      }
+      drawParticles();
+    } else {
+      if (!running && startCard.style.display !== 'none') drawIdleScene();
 
-    drawParticles();
-    drawCrosshair();
+      // Downlinks + ISL above earth
+      for (const l of lasers) drawLaser(l);
+      for (const d of debris) drawDebris(d);
+      for (const p of powerups) drawPowerup(p);
+      for (const s of satellites) drawNpcSat(s);
+
+      drawTrail();
+      if (running || startCard.style.display !== 'none') {
+        const linked = activeSatLinks + activeTermLinks + activeGroundLinks > 0;
+        drawPlayerSat(player.x, player.y, player.angle, linked, player.arrayOpen);
+        if (running && (linked || hasEffect('magnet'))) {
+          const range = 150 * (hasEffect('magnet') ? 1.55 : 1);
+          ctx.strokeStyle = hasEffect('magnet') ? 'rgba(61, 214, 255, 0.15)' : 'rgba(61, 214, 255, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, range, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      drawParticles();
+      drawCrosshair();
+    }
     ctx.restore();
 
     if (!running && deathReason && overCard.style.display !== 'none') {
