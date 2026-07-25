@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#050810" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,20 +15,27 @@
   <title>Starlink Orbit — Offline Browser Game</title>
   <style>
     :root {
-      --bg: #050810;
-      --panel: rgba(8, 14, 28, 0.82);
-      --cyan: #3dd6ff;
-      --white: #e8f4ff;
-      --muted: #7a8fa8;
-      --danger: #ff4d6a;
-      --gold: #ffd166;
-      --green: #5dff9a;
-      --purple: #c084fc;
-      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      /* SpaceX-inspired: pure black, white, stainless, restrained blue */
+      --bg: #000000;
+      --panel: rgba(10, 10, 12, 0.88);
+      --panel-solid: #0a0a0c;
+      --border: rgba(255, 255, 255, 0.14);
+      --border-strong: rgba(255, 255, 255, 0.28);
+      --accent: #ffffff;
+      --accent-soft: #b8c4d0;
+      --link: #8eb4d4;
+      --white: #f5f5f5;
+      --muted: #8a8a8a;
+      --danger: #e31c25;
+      --gold: #c9a46c;
+      --green: #6eb8a0;
+      --steel: #9aa3ad;
+      --font: "Helvetica Neue", Helvetica, Arial, "Segoe UI", system-ui, sans-serif;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
       --safe-right: env(safe-area-inset-right, 0px);
+      --radius: 2px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -70,27 +77,28 @@
 
     .stat-box {
       background: var(--panel);
-      border: 1px solid rgba(61, 214, 255, 0.22);
-      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 8px 12px;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       min-width: 96px;
     }
 
     .stat-box .label {
-      font-size: 10px;
-      letter-spacing: 0.12em;
+      font-size: 9px;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 2px;
+      margin-bottom: 3px;
+      font-weight: 500;
     }
 
     .stat-box .value {
       font-size: 18px;
-      font-weight: 700;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
-      color: var(--cyan);
-      text-shadow: 0 0 12px rgba(61, 214, 255, 0.35);
+      color: var(--white);
+      letter-spacing: 0.02em;
     }
 
     .stat-box .value.gold { color: var(--gold); }
@@ -108,26 +116,27 @@
       align-items: center;
       gap: 5px;
       background: var(--panel);
-      border: 1px solid rgba(61, 214, 255, 0.18);
-      border-radius: 999px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 5px 10px;
       font-size: 11px;
       color: var(--muted);
+      letter-spacing: 0.04em;
     }
 
     .chip strong {
       color: var(--white);
       font-variant-numeric: tabular-nums;
+      font-weight: 600;
     }
 
     .chip .dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      box-shadow: 0 0 8px currentColor;
     }
 
-    .dot.sat { background: var(--cyan); color: var(--cyan); }
+    .dot.sat { background: var(--link); color: var(--link); }
     .dot.term { background: var(--green); color: var(--green); }
     .dot.ground { background: var(--gold); color: var(--gold); }
 
@@ -138,17 +147,17 @@
       transform: translateX(-50%) translateY(-8px);
       z-index: 14;
       pointer-events: none;
-      background: rgba(12, 18, 36, 0.9);
-      border: 1px solid rgba(255, 209, 102, 0.45);
+      background: rgba(0, 0, 0, 0.92);
+      border: 1px solid var(--border-strong);
       color: var(--white);
-      padding: 8px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      padding: 9px 18px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
       opacity: 0;
       transition: opacity 0.25s, transform 0.25s;
-      box-shadow: 0 0 28px rgba(255, 209, 102, 0.18);
       white-space: nowrap;
       max-width: min(92vw, 420px);
       overflow: hidden;
@@ -160,9 +169,10 @@
     }
     #eventBanner .ev-time {
       color: var(--gold);
-      margin-left: 8px;
+      margin-left: 10px;
       font-variant-numeric: tabular-nums;
-      font-weight: 600;
+      font-weight: 500;
+      letter-spacing: 0.06em;
     }
 
     #comboHud {
@@ -178,14 +188,14 @@
     #comboHud.show { opacity: 1; }
     #comboHud .combo-val {
       font-size: 22px;
-      font-weight: 800;
-      color: var(--gold);
-      text-shadow: 0 0 16px rgba(255, 209, 102, 0.45);
+      font-weight: 600;
+      color: var(--white);
       font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
     }
     #comboHud .combo-lbl {
-      font-size: 10px;
-      letter-spacing: 0.14em;
+      font-size: 9px;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--muted);
     }
@@ -207,20 +217,21 @@
       align-items: center;
       gap: 8px;
       background: var(--panel);
-      border: 1px solid rgba(192, 132, 252, 0.35);
-      border-radius: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 6px 10px;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--white);
-      backdrop-filter: blur(8px);
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(10px);
       animation: popIn 0.25s ease;
     }
 
     .power-chip .bar {
       flex: 1;
-      height: 4px;
+      height: 2px;
       background: rgba(255,255,255,0.1);
-      border-radius: 2px;
+      border-radius: 0;
       overflow: hidden;
       min-width: 48px;
     }
@@ -228,7 +239,7 @@
     .power-chip .bar > i {
       display: block;
       height: 100%;
-      background: linear-gradient(90deg, var(--purple), var(--cyan));
+      background: var(--white);
       width: 100%;
     }
 
@@ -244,17 +255,18 @@
       transform: translateX(-50%) translateY(-12px);
       z-index: 15;
       pointer-events: none;
-      background: rgba(12, 22, 40, 0.92);
-      border: 1px solid rgba(192, 132, 252, 0.5);
+      background: rgba(0, 0, 0, 0.94);
+      border: 1px solid var(--border-strong);
       color: var(--white);
-      padding: 10px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       opacity: 0;
       transition: opacity 0.2s, transform 0.2s;
       white-space: nowrap;
-      box-shadow: 0 0 24px rgba(192, 132, 252, 0.25);
     }
 
     #toast.show {
@@ -275,24 +287,30 @@
     .icon-btn {
       width: 40px;
       height: 40px;
-      border-radius: 10px;
-      border: 1px solid rgba(61, 214, 255, 0.25);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
       background: var(--panel);
-      color: var(--cyan);
+      color: var(--white);
       font-size: 16px;
       cursor: pointer;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       display: flex;
       align-items: center;
       justify-content: center;
       pointer-events: auto;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .icon-btn.muted { color: var(--muted); opacity: 0.7; }
 
     .diff-label {
-      font-size: 10px;
-      letter-spacing: 0.14em;
+      font-size: 9px;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--muted);
       margin-bottom: 8px;
@@ -301,42 +319,45 @@
 
     .diff-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
+      gap: 6px;
+      margin-bottom: 16px;
     }
 
     .diff-btn {
       flex: 1;
-      border: 1px solid rgba(61, 214, 255, 0.22);
-      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      background: transparent;
       color: var(--muted);
-      border-radius: 10px;
+      border-radius: var(--radius);
       padding: 10px 6px;
       cursor: pointer;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-family: inherit;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
     }
 
     .diff-btn small {
       display: block;
-      font-size: 10px;
-      font-weight: 500;
-      margin-top: 3px;
-      opacity: 0.75;
+      font-size: 9px;
+      font-weight: 400;
+      margin-top: 4px;
+      opacity: 0.7;
+      letter-spacing: 0.02em;
+      text-transform: none;
     }
 
     .diff-btn:hover {
-      border-color: rgba(61, 214, 255, 0.45);
+      border-color: var(--border-strong);
       color: var(--white);
     }
 
     .diff-btn.active {
-      border-color: rgba(61, 214, 255, 0.7);
-      color: var(--cyan);
-      background: rgba(61, 214, 255, 0.1);
-      box-shadow: 0 0 16px rgba(61, 214, 255, 0.15);
+      border-color: var(--white);
+      color: var(--white);
+      background: rgba(255, 255, 255, 0.06);
     }
 
     #introUi {
@@ -354,17 +375,20 @@
     #introUi.show { display: block; }
 
     #introCaption {
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
       color: var(--white);
-      text-shadow: 0 2px 16px rgba(0,0,0,0.8);
+      text-shadow: 0 2px 20px rgba(0,0,0,0.9);
       margin-bottom: 6px;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
     }
 
     #introSkip {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
     }
 
     #hud.hidden-soft { opacity: 0; transition: opacity 0.3s; }
@@ -379,9 +403,9 @@
       justify-content: center;
       padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
       background:
-        radial-gradient(ellipse at 50% 30%, rgba(30, 80, 140, 0.35), transparent 55%),
-        rgba(2, 4, 10, 0.78);
-      backdrop-filter: blur(6px);
+        radial-gradient(ellipse at 50% 0%, rgba(40, 55, 75, 0.22), transparent 50%),
+        rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(8px);
       pointer-events: auto;
       overflow-y: auto;
     }
@@ -390,63 +414,61 @@
 
     .card {
       width: min(440px, calc(100vw - 32px));
-      background: linear-gradient(160deg, rgba(12, 22, 40, 0.95), rgba(6, 10, 20, 0.98));
-      border: 1px solid rgba(61, 214, 255, 0.28);
-      border-radius: 18px;
-      padding: 24px 22px 20px;
-      box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
-        0 24px 60px rgba(0, 0, 0, 0.55),
-        0 0 40px rgba(61, 214, 255, 0.08);
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px 22px;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75);
       text-align: center;
       margin: 12px 0;
     }
 
     .logo {
-      font-size: 11px;
-      letter-spacing: 0.28em;
+      font-size: 12px;
+      letter-spacing: 0.45em;
       text-transform: uppercase;
-      color: var(--cyan);
-      margin-bottom: 8px;
-      opacity: 0.9;
+      color: var(--white);
+      margin-bottom: 14px;
+      font-weight: 600;
+      padding-left: 0.45em;
     }
 
     .card h1 {
-      font-size: clamp(26px, 6vw, 34px);
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-      background: linear-gradient(90deg, #fff, var(--cyan));
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      font-size: clamp(24px, 5.5vw, 32px);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+      color: var(--white);
+      text-transform: uppercase;
     }
 
     .card .tagline {
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.45;
-      margin-bottom: 14px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      font-weight: 400;
     }
 
     .rules {
       text-align: left;
-      background: rgba(0, 0, 0, 0.28);
-      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       padding: 12px 14px;
-      margin-bottom: 14px;
-      font-size: 12.5px;
+      margin-bottom: 16px;
+      font-size: 12px;
       color: var(--muted);
       line-height: 1.55;
     }
 
-    .rules li { margin-left: 16px; margin-bottom: 4px; }
-    .rules strong { color: var(--white); }
-    .rules .c-sat { color: var(--cyan); }
+    .rules li { margin-left: 16px; margin-bottom: 5px; }
+    .rules strong { color: var(--white); font-weight: 600; }
+    .rules .c-sat { color: var(--link); }
     .rules .c-term { color: var(--green); }
     .rules .c-ground { color: var(--gold); }
     .rules .c-danger { color: var(--danger); }
-    .rules .c-power { color: var(--purple); }
+    .rules .c-power { color: var(--accent-soft); }
 
     .btn-row {
       display: flex;
@@ -462,48 +484,52 @@
       flex: 1;
       min-width: 120px;
       border: none;
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
+      font-family: inherit;
       cursor: pointer;
-      color: #041018;
-      background: linear-gradient(135deg, #7aeeff, #3dd6ff 40%, #1a9fd4);
-      box-shadow: 0 0 24px rgba(61, 214, 255, 0.35);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      color: #000000;
+      background: #ffffff;
+      transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s;
     }
 
     .btn.secondary {
-      background: rgba(255,255,255,0.06);
+      background: transparent;
       color: var(--white);
-      border: 1px solid rgba(61, 214, 255, 0.25);
-      box-shadow: none;
+      border: 1px solid var(--border-strong);
     }
 
     .btn:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 0 32px rgba(61, 214, 255, 0.5);
+      background: #e8e8e8;
     }
 
-    .btn:active { transform: translateY(1px); }
+    .btn.secondary:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--white);
+    }
+
+    .btn:active { transform: scale(0.98); opacity: 0.9; }
 
     .meta {
-      margin-top: 12px;
-      font-size: 12px;
+      margin-top: 14px;
+      font-size: 11px;
       color: var(--muted);
+      letter-spacing: 0.04em;
     }
 
-    .meta span { color: var(--gold); font-weight: 700; }
+    .meta span { color: var(--white); font-weight: 600; }
 
     .gameover-score {
-      font-size: 40px;
-      font-weight: 800;
-      color: var(--cyan);
-      text-shadow: 0 0 20px rgba(61, 214, 255, 0.4);
-      margin: 8px 0 4px;
+      font-size: 42px;
+      font-weight: 600;
+      color: var(--white);
+      margin: 10px 0 6px;
       font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
     }
 
     .hint-bar {
@@ -514,15 +540,18 @@
       z-index: 11;
       pointer-events: none;
       background: var(--panel);
-      border: 1px solid rgba(61, 214, 255, 0.15);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 16px;
+      font-size: 10px;
       color: var(--muted);
+      letter-spacing: 0.06em;
       max-width: 94vw;
       text-align: center;
-      opacity: 0.9;
+      opacity: 0.95;
     }
+
+    .hint-bar strong { color: var(--white); font-weight: 600; }
 
     .hint-bar.hidden { display: none; }
 
@@ -534,20 +563,21 @@
       transform: translateX(-50%);
       z-index: 25;
       width: min(400px, calc(100vw - 24px));
-      background: rgba(12, 22, 40, 0.96);
-      border: 1px solid rgba(61, 214, 255, 0.35);
-      border-radius: 14px;
-      padding: 12px 14px;
-      box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.6);
     }
 
     #installBanner.show { display: block; }
 
     #installBanner p {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
-      margin-bottom: 10px;
-      line-height: 1.4;
+      margin-bottom: 12px;
+      line-height: 1.45;
+      letter-spacing: 0.02em;
     }
 
     @media (max-width: 520px) {
@@ -590,8 +620,8 @@
   <div id="toast"></div>
 
   <div id="introUi">
-    <div id="introCaption">Starbase · Starship bereit</div>
-    <div id="introSkip">Leertaste / Tippen · Intro überspringen</div>
+    <div id="introCaption">STARBASE · STARSHIP GO</div>
+    <div id="introSkip">SPACE / TAP · SKIP INTRO</div>
   </div>
 
   <div class="hint-bar" id="hintBar">Steuerung wählen: Maus/Touch <strong>oder</strong> WASD/Pfeile · Power-ups · Orbit-Events · Combos</div>
@@ -606,9 +636,9 @@
 
   <div id="overlay">
     <div class="card" id="startCard">
-      <div class="logo">SpaceX · Starlink</div>
+      <div class="logo">SPACEX</div>
       <h1>Starlink Orbit</h1>
-      <p class="tagline">Du bist ein Starlink-Satellit im LEO. Baue Laser-Links, nutze Power-ups und überlebe den Weltraumschrott.</p>
+      <p class="tagline">LEO-Mission: Laser-Links aufbauen, Terminals bedienen, Debris ausweichen. Survive the constellation.</p>
       <ul class="rules">
         <li><strong class="c-danger">Ausweichen:</strong> Schrott &amp; andere LEO-Satelliten zerstören dich.</li>
         <li><strong class="c-sat">ISL Laser-Links</strong> zu Nachbarsats = Bonus (wie echte Starlink-Konstellation).</li>
@@ -626,19 +656,19 @@
         <button type="button" class="diff-btn" data-diff="hard">Schwer<small>hohes Tempo</small></button>
       </div>
       <div class="btn-row">
-        <button class="btn" id="startBtn" type="button">Mission starten</button>
+        <button class="btn" id="startBtn" type="button">Launch</button>
       </div>
       <p class="meta">Highscore (<span id="diffNameStart">Normal</span>): <span id="highStart">0</span> · Offline PWA</p>
     </div>
 
     <div class="card" id="overCard" style="display:none">
-      <div class="logo">Signal lost</div>
+      <div class="logo">TELEMETRY LOST</div>
       <h1>Satellit zerstört</h1>
       <div class="gameover-score" id="finalScore">0</div>
       <p class="tagline" id="overDetail">Kollision im Orbit</p>
       <ul class="rules" id="overStats"></ul>
       <div class="btn-row">
-        <button class="btn" id="retryBtn" type="button">Erneut starten</button>
+        <button class="btn" id="retryBtn" type="button">Retry</button>
         <button class="btn secondary" id="menuBtn" type="button">Menü</button>
       </div>
       <p class="meta">Highscore (<span id="diffNameOver">Normal</span>): <span id="highOver">0</span></p>
@@ -901,22 +931,22 @@
 
   // ——— Power-up defs ———
   const POWER_TYPES = {
-    shield:    { name: 'Schild',      icon: '🛡', color: '#5dff9a', duration: 6,  desc: 'Unverwundbar' },
-    magnet:    { name: 'Magnet',      icon: '🧲', color: '#3dd6ff', duration: 8,  desc: 'Link-Reichweite +' },
-    slowmo:    { name: 'Zeitlupe',    icon: '⏱', color: '#c084fc', duration: 5,  desc: 'Schrott langsamer' },
-    boost:     { name: 'Score-Boost', icon: '⚡', color: '#ffd166', duration: 7,  desc: '×2 Score' },
-    emp:       { name: 'EMP-Puls',    icon: '💥', color: '#ff4d6a', duration: 0,  desc: 'Schrott weg' },
-    overclock: { name: 'Overclock',   icon: '🚀', color: '#ff8a5c', duration: 6,  desc: 'Tempo +' },
+    shield:    { name: 'Schild',      icon: '🛡', color: '#6eb8a0', duration: 6,  desc: 'Unverwundbar' },
+    magnet:    { name: 'Magnet',      icon: '🧲', color: '#8eb4d4', duration: 8,  desc: 'Link-Reichweite +' },
+    slowmo:    { name: 'Zeitlupe',    icon: '⏱', color: '#b8c4d0', duration: 5,  desc: 'Schrott langsamer' },
+    boost:     { name: 'Score-Boost', icon: '⚡', color: '#c9a46c', duration: 7,  desc: '×2 Score' },
+    emp:       { name: 'EMP-Puls',    icon: '💥', color: '#e31c25', duration: 0,  desc: 'Schrott weg' },
+    overclock: { name: 'Overclock',   icon: '🚀', color: '#f5f5f5', duration: 6,  desc: 'Tempo +' },
   };
 
   // Orbit events keep long runs from going stale
   const ORBIT_EVENTS = {
-    swarm:    { id: 'swarm',    name: 'Satelliten-Schwarm', icon: '🛰', color: '#3dd6ff', duration: 0,  weight: 1.3 },
-    storm:    { id: 'storm',    name: 'Schrott-Sturm',      icon: '☄️', color: '#ff4d6a', duration: 14, weight: 1.1 },
-    flare:    { id: 'flare',    name: 'Solarflare',         icon: '☀️', color: '#ffd166', duration: 8,  weight: 1.0 },
-    iss:      { id: 'iss',      name: 'ISS-Überflug',       icon: '🛸', color: '#e8f4ff', duration: 0,  weight: 0.55 },
-    comet:    { id: 'comet',    name: 'Komet',              icon: '💫', color: '#c084fc', duration: 0,  weight: 0.85 },
-    blackout: { id: 'blackout', name: 'Radio-Blackout',     icon: '📡', color: '#7a8fa8', duration: 12, weight: 0.75 },
+    swarm:    { id: 'swarm',    name: 'Satelliten-Schwarm', icon: '🛰', color: '#8eb4d4', duration: 0,  weight: 1.3 },
+    storm:    { id: 'storm',    name: 'Schrott-Sturm',      icon: '☄️', color: '#e31c25', duration: 14, weight: 1.1 },
+    flare:    { id: 'flare',    name: 'Solarflare',         icon: '☀️', color: '#c9a46c', duration: 8,  weight: 1.0 },
+    iss:      { id: 'iss',      name: 'ISS-Überflug',       icon: '🛸', color: '#f5f5f5', duration: 0,  weight: 0.55 },
+    comet:    { id: 'comet',    name: 'Komet',              icon: '💫', color: '#b8c4d0', duration: 0,  weight: 0.85 },
+    blackout: { id: 'blackout', name: 'Radio-Blackout',     icon: '📡', color: '#8a8a8a', duration: 12, weight: 0.75 },
   };
 
   // ——— State ———
@@ -1534,7 +1564,7 @@
       for (let i = debris.length - 1; i >= 0; i--) {
         const d = debris[i];
         if (dist(player.x, player.y, d.x, d.y) < 220) {
-          burst(d.x, d.y, '#ff4d6a', 8, 140);
+          burst(d.x, d.y, '#e31c25', 8, 140);
           debris.splice(i, 1);
         }
       }
@@ -1645,7 +1675,7 @@
     player.x = ship.x;
     player.y = ship.y - 40;
     player.trail = [];
-    setIntroCaption('Starbase · Starship bereit zum Start');
+    setIntroCaption('STARBASE · STARSHIP GO FOR LAUNCH');
     introUi.classList.add('show');
     hudEl.classList.add('hidden-soft');
     hintBar.classList.add('hidden');
@@ -1702,7 +1732,7 @@
       intro.shipA = 0;
       intro.flame = 0.15 + 0.1 * Math.sin(intro.t * 8);
       if (intro.stageT > 1.6) {
-        advance('launch', 'Starship · Liftoff von Starbase');
+        advance('launch', 'LIFTOFF · STARSHIP');
         AudioFX.beep(80, 0.4, 'sawtooth', 0.12, 40);
         AudioFX.noise(0.35, 0.18);
       }
@@ -1745,7 +1775,7 @@
         });
       }
       if (intro.stageT > 2.4) {
-        advance('orbit', 'LEO · Starship im Orbit');
+        advance('orbit', 'LEO INSERTION · ORBIT CONFIRMED');
         AudioFX.beep(200, 0.15, 'triangle', 0.06, 400);
       }
     } else if (intro.stage === 'orbit') {
@@ -1755,7 +1785,7 @@
       intro.shipA = Math.PI / 2 * 0.55; // belly-ish for deploy look
       intro.bayOpen = clamp(intro.stageT / 1.2, 0, 1);
       if (intro.stageT > 1.5) {
-        advance('deploy', 'Deploy · Starlink-Satellit freigegeben');
+        advance('deploy', 'DEPLOY · STARLINK SATELLITE');
         AudioFX.pickup();
       }
     } else if (intro.stage === 'deploy') {
@@ -1771,7 +1801,7 @@
       player.angle = 0;
       player.arrayOpen = 0;
       if (intro.stageT > 1.6) {
-        advance('arrays', 'Solar Arrays · entfalten…');
+        advance('arrays', 'SOLAR ARRAYS · DEPLOYING');
         AudioFX.beep(300, 0.2, 'sine', 0.07, 700);
       }
     } else if (intro.stage === 'arrays') {
@@ -1790,7 +1820,7 @@
         intro.retX0 = intro.shipX;
         intro.retY0 = intro.shipY;
         intro.retA0 = intro.shipA;
-        advance('return', 'Starship · Rückkehr zur Starbase');
+        advance('return', 'ENTRY · RETURN TO STARBASE');
         AudioFX.beep(160, 0.2, 'sawtooth', 0.07, 90);
       }
     } else if (intro.stage === 'return') {
@@ -1825,7 +1855,7 @@
       if (intro.stageT > 2.6) {
         intro.landY0 = intro.shipY;
         intro.landA0 = intro.shipA;
-        advance('land', 'Starship · Landung auf Starbase');
+        advance('land', 'LANDING BURN · STARBASE');
         AudioFX.noise(0.25, 0.12);
         AudioFX.beep(100, 0.35, 'sawtooth', 0.1, 50);
       }
@@ -1868,7 +1898,7 @@
       player.y = orbitY;
       player.arrayOpen = 1;
       if (intro.stageT > 2.2) {
-        advance('parked', 'Starship · gelandet · Mission freigegeben');
+        advance('parked', 'LZ TOUCHDOWN · YOU HAVE CONTROL');
         AudioFX.beep(440, 0.12, 'sine', 0.07, 660);
         shake = 4;
       }
@@ -1926,7 +1956,7 @@
       effects.shield = 0;
       renderPowerHud();
       AudioFX.beep(300, 0.1, 'triangle', 0.1, 100);
-      burst(player.x, player.y, '#5dff9a', 20, 180);
+      burst(player.x, player.y, '#6eb8a0', 20, 180);
       showToast('🛡 Schild absorbiert Treffer!');
       return;
     }
@@ -1938,8 +1968,8 @@
     shake = 12;
     AudioFX.hit();
     AudioFX.linkHum(false);
-    burst(player.x, player.y, '#3dd6ff', 40, 220);
-    burst(player.x, player.y, '#ff4d6a', 25, 160);
+    burst(player.x, player.y, '#8eb4d4', 40, 220);
+    burst(player.x, player.y, '#e31c25', 25, 160);
     burst(player.x, player.y, '#ffffff', 20, 100);
 
     const prev = highscores[selectedDiff] || 0;
@@ -2212,7 +2242,7 @@
       if (dist(player.x, player.y, d.x, d.y) < player.r + d.r * 0.85) {
         gameOver('Kollision mit Weltraumschrott');
         if (!running) return;
-        burst(d.x, d.y, '#5dff9a', 10, 120);
+        burst(d.x, d.y, '#6eb8a0', 10, 120);
         debris.splice(i, 1);
       }
     }
@@ -2241,7 +2271,7 @@
       if (d < player.r + s.r + COLLIDE_PAD) {
         gameOver('Kollision mit Starlink-Satellit');
         if (!running) return;
-        burst(s.x, s.y, '#5dff9a', 10, 120);
+        burst(s.x, s.y, '#6eb8a0', 10, 120);
         satellites.splice(i, 1);
         continue;
       }
@@ -2254,7 +2284,7 @@
             x: (player.x + s.x) / 2 + rand(-6, 6),
             y: (player.y + s.y) / 2 + rand(-6, 6),
             vx: rand(-10, 10), vy: rand(-20, -5),
-            life: 0.5, max: 0.5, r: 1.5, color: '#3dd6ff',
+            life: 0.5, max: 0.5, r: 1.5, color: '#8eb4d4',
           });
         }
       } else s.linked = false;
@@ -2334,14 +2364,14 @@
             vx: -s.vx * 0.1 + rand(-20, 20),
             vy: -s.vy * 0.1 + rand(-10, 20),
             life: rand(0.25, 0.55), max: 0.55, r: rand(1.5, 3.5),
-            color: Math.random() < 0.5 ? '#c084fc' : '#e8f4ff',
+            color: Math.random() < 0.5 ? '#b8c4d0' : '#f5f5f5',
           });
         }
         if (dist(player.x, player.y, s.x, s.y) < player.r + s.r + 6) {
           scoreAcc += 180 * diffCfg.scoreMul * (eventMods.scoreMul || 1);
           score = scoreAcc;
-          burst(s.x, s.y, '#c084fc', 28, 200);
-          burst(s.x, s.y, '#ffd166', 12, 140);
+          burst(s.x, s.y, '#b8c4d0', 28, 200);
+          burst(s.x, s.y, '#c9a46c', 12, 140);
           showToast('💫 Komet eingesammelt! +180');
           AudioFX.pickup();
           specials.splice(i, 1);
@@ -2459,21 +2489,21 @@
     if (fadeTop < H) {
       const g = ctx.createLinearGradient(0, Math.max(0, fadeTop - 40), 0, cy - R + 10);
       g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(0.55, 'rgba(30, 80, 140, 0.08)');
-      g.addColorStop(1, 'rgba(60, 140, 220, 0.18)');
+      g.addColorStop(0.55, 'rgba(20, 40, 70, 0.06)');
+      g.addColorStop(1, 'rgba(40, 90, 140, 0.14)');
       ctx.fillStyle = g;
       ctx.fillRect(0, Math.max(0, fadeTop - 40), W, H - Math.max(0, fadeTop - 40));
     }
 
-    // Atmosphere glow (outside disc)
+    // Atmosphere glow (outside disc) — thin Earth limb, SpaceX video vibe
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R + atm, 0, Math.PI * 2);
     ctx.arc(cx, cy, R - 1, 0, Math.PI * 2, true);
     const ag = ctx.createRadialGradient(cx, cy, R - 2, cx, cy, R + atm);
-    ag.addColorStop(0, `rgba(120, 200, 255, ${0.55 + 0.12 * Math.sin(earthPulse)})`);
-    ag.addColorStop(0.45, 'rgba(70, 160, 255, 0.22)');
-    ag.addColorStop(1, 'rgba(40, 100, 200, 0)');
+    ag.addColorStop(0, `rgba(160, 200, 230, ${0.42 + 0.08 * Math.sin(earthPulse)})`);
+    ag.addColorStop(0.4, 'rgba(90, 140, 190, 0.16)');
+    ag.addColorStop(1, 'rgba(30, 60, 100, 0)');
     ctx.fillStyle = ag;
     ctx.fill();
     ctx.restore();
@@ -2484,22 +2514,22 @@
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.clip();
 
-    // Ocean base
+    // Ocean base — deeper, more photographic
     const ocean = ctx.createRadialGradient(cx - R * 0.2, cy - R * 0.35, R * 0.1, cx, cy, R);
-    ocean.addColorStop(0, '#1a6a9e');
-    ocean.addColorStop(0.45, '#0d3d6e');
-    ocean.addColorStop(0.85, '#082848');
-    ocean.addColorStop(1, '#041428');
+    ocean.addColorStop(0, '#1a4a72');
+    ocean.addColorStop(0.45, '#0c2a4a');
+    ocean.addColorStop(0.85, '#061828');
+    ocean.addColorStop(1, '#020810');
     ctx.fillStyle = ocean;
     ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
     // Terminator / day-night
     const night = ctx.createLinearGradient(cx - R, 0, cx + R, 0);
     const phase = (EARTH.rot * 0.3) % 1;
-    night.addColorStop(0, 'rgba(0,0,20,0.55)');
-    night.addColorStop(0.35 + phase * 0.1, 'rgba(0,0,20,0.15)');
+    night.addColorStop(0, 'rgba(0,0,0,0.62)');
+    night.addColorStop(0.35 + phase * 0.1, 'rgba(0,0,0,0.2)');
     night.addColorStop(0.55 + phase * 0.1, 'rgba(0,0,0,0)');
-    night.addColorStop(1, 'rgba(0,8,24,0.4)');
+    night.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = night;
     ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
@@ -2545,7 +2575,7 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(a + Math.PI / 2);
-      ctx.fillStyle = '#e8f4ff';
+      ctx.fillStyle = '#d8e0e8';
       ctx.beginPath();
       ctx.ellipse(0, -R * 0.97, R * (0.1 + (i % 3) * 0.04), R * 0.018, 0.2, 0, Math.PI * 2);
       ctx.fill();
@@ -2555,7 +2585,7 @@
 
     // Specular limb highlight
     const spec = ctx.createRadialGradient(cx, cy - R * 0.85, 0, cx, cy - R * 0.5, R * 0.7);
-    spec.addColorStop(0, 'rgba(180, 220, 255, 0.2)');
+    spec.addColorStop(0, 'rgba(200, 220, 240, 0.16)');
     spec.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = spec;
     ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
@@ -2564,13 +2594,13 @@
 
     // Crisp atmosphere rim line
     ctx.save();
-    ctx.strokeStyle = `rgba(160, 220, 255, ${0.45 + 0.15 * Math.sin(earthPulse * 1.3)})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(190, 215, 235, ${0.35 + 0.1 * Math.sin(earthPulse * 1.3)})`;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(cx, cy, R + 1, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(100, 180, 255, 0.2)';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(120, 160, 200, 0.12)';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(cx, cy, R + atm * 0.55, 0, Math.PI * 2);
     ctx.stroke();
@@ -2579,11 +2609,11 @@
 
   function drawLaser(l) {
     const colors = {
-      sat: ['rgba(61,214,255,', 'rgba(120,230,255,'],
-      term: ['rgba(93,255,154,', 'rgba(160,255,200,'],
-      ground: ['rgba(255,209,102,', 'rgba(255,230,160,'],
-      starbase: ['rgba(255,138,92,', 'rgba(255,209,102,'],
-      iss: ['rgba(232,244,255,', 'rgba(200,220,255,'],
+      sat: ['rgba(142,180,212,', 'rgba(220,235,245,'],
+      term: ['rgba(110,184,160,', 'rgba(170,220,200,'],
+      ground: ['rgba(201,164,108,', 'rgba(230,200,150,'],
+      starbase: ['rgba(201,164,108,', 'rgba(245,245,245,'],
+      iss: ['rgba(245,245,245,', 'rgba(200,210,220,'],
     };
     const c = colors[l.type] || colors.sat;
     const a = 0.25 + l.strength * 0.55;
@@ -2617,24 +2647,24 @@
     ctx.rotate(angle);
 
     if (hasEffect('shield') && running) {
-      ctx.strokeStyle = `rgba(93, 255, 154, ${0.35 + 0.25 * Math.sin(earthPulse * 6)})`;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(110, 184, 160, ${0.3 + 0.2 * Math.sin(earthPulse * 6)})`;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(0, 0, 26, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(93, 255, 154, 0.08)';
+      ctx.fillStyle = 'rgba(110, 184, 160, 0.06)';
       ctx.fill();
     }
 
-    // Solar arrays (deploy length 0→1)
+    // Solar arrays (deploy length 0→1) — dark blue cells like real Starlink
     const panelW = 14 * ao;
     if (panelW > 0.5) {
-      ctx.fillStyle = linked ? '#1a6a88' : '#143a55';
-      ctx.strokeStyle = linked ? '#3dd6ff' : '#2a6a90';
+      ctx.fillStyle = linked ? '#0c1a2e' : '#081420';
+      ctx.strokeStyle = linked ? '#8eb4d4' : '#3a4a5a';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.rect(-8 - panelW, -6, panelW, 12); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.rect(8, -6, panelW, 12); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(100, 200, 255, 0.35)';
+      ctx.strokeStyle = 'rgba(142, 180, 212, 0.28)';
       const segs = Math.max(1, Math.floor(3 * ao));
       for (let i = 0; i < segs; i++) {
         const lx = -8 - panelW + (panelW / segs) * i;
@@ -2644,26 +2674,28 @@
       }
     }
 
+    // Bus body — stainless / white hardware
     const body = ctx.createLinearGradient(-8, -8, 8, 8);
-    body.addColorStop(0, '#d8e8f8');
-    body.addColorStop(1, '#8aa4bc');
+    body.addColorStop(0, '#e8eaed');
+    body.addColorStop(0.5, '#c8ccd0');
+    body.addColorStop(1, '#9aa3ad');
     ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.roundRect(-8, -7, 16, 14, 3);
+    ctx.roundRect(-8, -7, 16, 14, 2);
     ctx.fill();
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = hasEffect('boost') && running ? '#ffd166' : '#3dd6ff';
-    ctx.shadowColor = ctx.fillStyle;
-    ctx.shadowBlur = linked ? 16 : 8;
+    ctx.fillStyle = hasEffect('boost') && running ? '#c9a46c' : (linked ? '#ffffff' : '#8eb4d4');
+    ctx.shadowColor = linked ? 'rgba(255,255,255,0.6)' : 'rgba(142,180,212,0.4)';
+    ctx.shadowBlur = linked ? 12 : 6;
     ctx.beginPath();
-    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    ctx.strokeStyle = 'rgba(200, 230, 255, 0.7)';
+    ctx.strokeStyle = 'rgba(200, 210, 220, 0.65)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 9, 5, Math.PI * 0.15, Math.PI * 0.85);
@@ -2676,17 +2708,17 @@
     ctx.translate(x, y);
     if (ang != null) ctx.rotate(ang);
     // coastal pad sits on land (oriented with surface normal)
-    ctx.fillStyle = linked ? '#4a4030' : '#3a3a42';
+    ctx.fillStyle = linked ? '#2a2a2e' : '#1a1a1e';
     ctx.fillRect(-36, -4, 72, 10);
-    ctx.fillStyle = '#2a2a30';
+    ctx.fillStyle = '#121214';
     ctx.fillRect(-40, 4, 80, 6);
     // small land skirt so pad never reads as floating on ocean
-    ctx.fillStyle = 'rgba(70, 110, 55, 0.85)';
+    ctx.fillStyle = 'rgba(55, 70, 45, 0.9)';
     ctx.beginPath();
     ctx.ellipse(0, 10, 48, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    // tower / OLM vibe
-    ctx.strokeStyle = linked ? '#ffd166' : '#8a8a98';
+    // tower / OLM vibe — industrial steel
+    ctx.strokeStyle = linked ? '#c9a46c' : '#6a6a72';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(22, 0);
@@ -2700,20 +2732,21 @@
     ctx.stroke();
     // flame trench glow
     ctx.fillStyle = linked
-      ? `rgba(255, 160, 60, ${0.22 + 0.1 * Math.sin(STARBASE.pulse * 4)})`
-      : 'rgba(255, 120, 40, 0.15)';
+      ? `rgba(201, 164, 108, ${0.2 + 0.08 * Math.sin(STARBASE.pulse * 4)})`
+      : 'rgba(180, 100, 40, 0.12)';
     ctx.beginPath();
     ctx.ellipse(0, 8, 28, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     if (linked) {
-      ctx.fillStyle = `rgba(255, 138, 92, ${0.18 + 0.1 * Math.sin(STARBASE.pulse * 5)})`;
+      ctx.fillStyle = `rgba(245, 245, 245, ${0.1 + 0.06 * Math.sin(STARBASE.pulse * 5)})`;
       ctx.beginPath();
       ctx.arc(0, -20, 26, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = linked ? 'rgba(255, 209, 102, 0.95)' : 'rgba(255, 209, 102, 0.7)';
-    ctx.font = '9px system-ui,sans-serif';
+    ctx.fillStyle = linked ? 'rgba(245,245,245,0.95)' : 'rgba(180,180,180,0.65)';
+    ctx.font = '600 9px "Helvetica Neue", Helvetica, Arial, sans-serif';
     ctx.textAlign = 'center';
+    ctx.letterSpacing = '0.12em';
     ctx.fillText('STARBASE', 0, 22);
     ctx.restore();
   }
@@ -2725,7 +2758,7 @@
           const t = s.trail[i];
           if (t.t <= 0) continue;
           const a = t.t / 0.35;
-          ctx.fillStyle = `rgba(192, 132, 252, ${a * 0.55})`;
+          ctx.fillStyle = `rgba(184, 196, 208, ${a * 0.55})`;
           ctx.beginPath();
           ctx.arc(t.x, t.y, 2 + i * 0.25, 0, Math.PI * 2);
           ctx.fill();
@@ -2735,8 +2768,8 @@
       ctx.translate(s.x, s.y);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
       g.addColorStop(0, 'rgba(255,255,255,0.95)');
-      g.addColorStop(0.35, 'rgba(200,160,255,0.85)');
-      g.addColorStop(1, 'rgba(120,80,200,0)');
+      g.addColorStop(0.35, 'rgba(200,210,220,0.8)');
+      g.addColorStop(1, 'rgba(80,100,120,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
@@ -2753,29 +2786,29 @@
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
       // truss + modules (simplified ISS silhouette)
-      ctx.fillStyle = s.linked ? '#d8e4f0' : '#9aabbc';
+      ctx.fillStyle = s.linked ? '#d0d4d8' : '#8a9098';
       ctx.fillRect(-22, -4, 44, 8);
-      ctx.fillStyle = s.linked ? '#1a6a88' : '#143a55';
+      ctx.fillStyle = s.linked ? '#0c1a2e' : '#081420';
       ctx.fillRect(-34, -14, 16, 28);
       ctx.fillRect(18, -14, 16, 28);
-      ctx.strokeStyle = s.linked ? '#3dd6ff' : '#6a8498';
+      ctx.strokeStyle = s.linked ? '#8eb4d4' : '#5a6570';
       ctx.lineWidth = 1.2;
       ctx.strokeRect(-34, -14, 16, 28);
       ctx.strokeRect(18, -14, 16, 28);
-      ctx.fillStyle = '#c0c8d0';
+      ctx.fillStyle = '#b8bec4';
       ctx.beginPath();
       ctx.roundRect(-8, -7, 16, 14, 2);
       ctx.fill();
       if (s.linked) {
-        ctx.strokeStyle = `rgba(232,244,255,${0.35 + 0.2 * Math.sin(s.phase)})`;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `rgba(245,245,245,${0.3 + 0.15 * Math.sin(s.phase)})`;
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(0, 0, 32, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
-      ctx.fillStyle = s.linked ? 'rgba(232,244,255,0.9)' : 'rgba(200,220,240,0.55)';
-      ctx.font = '9px system-ui,sans-serif';
+      ctx.fillStyle = s.linked ? 'rgba(245,245,245,0.9)' : 'rgba(180,190,200,0.55)';
+      ctx.font = '600 9px "Helvetica Neue", Helvetica, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('ISS', s.x, s.y - 22);
     }
@@ -2796,11 +2829,13 @@
       ctx.stroke();
     }
 
-    // body (stainless steel vibe)
+    // body — polished stainless steel (Starship)
     const g = ctx.createLinearGradient(-10, 0, 10, 0);
-    g.addColorStop(0, '#6a7078');
-    g.addColorStop(0.5, '#d8dde4');
-    g.addColorStop(1, '#8a9098');
+    g.addColorStop(0, '#5a6068');
+    g.addColorStop(0.35, '#c8ced4');
+    g.addColorStop(0.55, '#eceff2');
+    g.addColorStop(0.75, '#a8aeb4');
+    g.addColorStop(1, '#6a7078');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(0, -36);
@@ -2811,12 +2846,12 @@
     ctx.lineTo(-9, -20);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
     // forward flaps
-    ctx.fillStyle = '#b0b6be';
+    ctx.fillStyle = '#a8aeb6';
     ctx.beginPath();
     ctx.moveTo(-9, -8);
     ctx.lineTo(-18, 4);
@@ -2872,32 +2907,32 @@
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.angle);
-    ctx.fillStyle = s.linked ? '#1a5a70' : '#0e2a3a';
-    ctx.strokeStyle = s.linked ? '#3dd6ff' : '#2a5570';
+    ctx.fillStyle = s.linked ? '#0c1a2e' : '#081018';
+    ctx.strokeStyle = s.linked ? '#8eb4d4' : '#2a3540';
     ctx.lineWidth = 1;
     ctx.fillRect(-22, -5, 11, 10);
     ctx.strokeRect(-22, -5, 11, 10);
     ctx.fillRect(11, -5, 11, 10);
     ctx.strokeRect(11, -5, 11, 10);
-    ctx.fillStyle = s.linked ? '#b8d4e8' : '#6a8498';
+    ctx.fillStyle = s.linked ? '#d0d4d8' : '#6a727a';
     ctx.beginPath();
-    ctx.roundRect(-6, -5, 12, 10, 2);
+    ctx.roundRect(-6, -5, 12, 10, 1);
     ctx.fill();
     if (s.linked) {
-      ctx.fillStyle = '#3dd6ff';
-      ctx.shadowColor = '#3dd6ff';
-      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(255,255,255,0.5)';
+      ctx.shadowBlur = 8;
       ctx.beginPath();
-      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
     }
     if (s.linked) {
       ctx.restore();
       ctx.save();
-      ctx.strokeStyle = `rgba(61, 214, 255, ${0.2 + 0.15 * Math.sin(s.phase)})`;
+      ctx.strokeStyle = `rgba(245, 245, 245, ${0.15 + 0.1 * Math.sin(s.phase)})`;
       ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
+      ctx.setLineDash([3, 5]);
       ctx.beginPath();
       ctx.arc(s.x, s.y, 22, 0, Math.PI * 2);
       ctx.stroke();
@@ -2955,15 +2990,15 @@
     ctx.rotate(ang);
     const pulse = 0.6 + 0.4 * Math.sin(t.pulse);
     if (t.linked) {
-      ctx.fillStyle = `rgba(93,255,154,${0.18 * pulse})`;
+      ctx.fillStyle = `rgba(110,184,160,${0.14 * pulse})`;
       ctx.beginPath();
       ctx.arc(0, -4, 12, 0, Math.PI * 2);
       ctx.fill();
     }
-    // phonedish / user terminal on ground
-    ctx.fillStyle = '#1a2a22';
-    ctx.strokeStyle = t.linked ? '#5dff9a' : '#3a7a55';
-    ctx.lineWidth = 1.4;
+    // Starlink user terminal (rectangular white dish vibe)
+    ctx.fillStyle = '#1a1c1e';
+    ctx.strokeStyle = t.linked ? '#6eb8a0' : '#4a5550';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.ellipse(0, -3, 7, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -2973,18 +3008,18 @@
     ctx.lineTo(0, 4);
     ctx.stroke();
     if (t.linked) {
-      ctx.fillStyle = '#5dff9a';
-      ctx.shadowColor = '#5dff9a';
-      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#6eb8a0';
+      ctx.shadowColor = 'rgba(110,184,160,0.5)';
+      ctx.shadowBlur = 8;
       ctx.beginPath();
-      ctx.arc(0, -3, 1.8, 0, Math.PI * 2);
+      ctx.arc(0, -3, 1.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
     }
     ctx.restore();
     if (t.linked) {
-      ctx.fillStyle = 'rgba(93,255,154,0.85)';
-      ctx.font = '9px system-ui,sans-serif';
+      ctx.fillStyle = 'rgba(110,184,160,0.85)';
+      ctx.font = '600 9px "Helvetica Neue", Helvetica, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('UT', t.x, t.y - 14);
     }
@@ -2998,17 +3033,17 @@
     ctx.rotate(ang);
     const pulse = 0.6 + 0.4 * Math.sin(g.pulse);
     if (g.linked) {
-      ctx.fillStyle = `rgba(255,209,102,${0.16 * pulse})`;
+      ctx.fillStyle = `rgba(201,164,108,${0.14 * pulse})`;
       ctx.beginPath();
       ctx.arc(0, -6, 18, 0, Math.PI * 2);
       ctx.fill();
     }
     // Gateway complex on surface
-    ctx.fillStyle = '#2a2418';
-    ctx.strokeStyle = g.linked ? '#ffd166' : '#8a7040';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#1a1814';
+    ctx.strokeStyle = g.linked ? '#c9a46c' : '#6a5a40';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(-14, -4, 28, 12, 2);
+    ctx.roundRect(-14, -4, 28, 12, 1);
     ctx.fill();
     ctx.stroke();
     // dual gateway dishes
@@ -3023,45 +3058,45 @@
     ctx.moveTo(7, -5); ctx.lineTo(7, -8);
     ctx.stroke();
     if (g.linked) {
-      ctx.fillStyle = '#ffd166';
-      ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#c9a46c';
+      ctx.shadowColor = 'rgba(201,164,108,0.45)';
+      ctx.shadowBlur = 10;
       ctx.beginPath();
-      ctx.arc(0, -6, 2.5, 0, Math.PI * 2);
+      ctx.arc(0, -6, 2.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
     }
     ctx.restore();
-    ctx.fillStyle = g.linked ? 'rgba(255,209,102,0.9)' : 'rgba(255,209,102,0.55)';
-    ctx.font = '9px system-ui,sans-serif';
+    ctx.fillStyle = g.linked ? 'rgba(201,164,108,0.9)' : 'rgba(201,164,108,0.5)';
+    ctx.font = '600 9px "Helvetica Neue", Helvetica, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('GATEWAY', g.x, g.y - 20);
   }
 
   function drawPowerup(p) {
     const def = POWER_TYPES[p.type];
-    const col = def ? def.color : '#c084fc';
+    const col = def ? def.color : '#b8c4d0';
     const pulse = 0.7 + 0.3 * Math.sin(p.pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.spin * 0.3);
 
-    ctx.fillStyle = col + '22';
+    ctx.fillStyle = col + '18';
     ctx.beginPath();
     ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = col;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.shadowColor = col;
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 8;
     ctx.beginPath();
     ctx.arc(0, 0, 13, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    // hex
-    ctx.fillStyle = 'rgba(8,14,28,0.9)';
+    // hex — mission-control marker
+    ctx.fillStyle = 'rgba(0,0,0,0.9)';
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
@@ -3100,7 +3135,7 @@
       const t = player.trail[i];
       if (t.t <= 0) continue;
       const a = (t.t / 0.35) * 0.35;
-      ctx.fillStyle = `rgba(61, 214, 255, ${a})`;
+      ctx.fillStyle = `rgba(200, 210, 220, ${a})`;
       ctx.beginPath();
       ctx.arc(t.x, t.y, 2 + i * 0.15, 0, Math.PI * 2);
       ctx.fill();
@@ -3110,7 +3145,7 @@
   function drawCrosshair() {
     if (!running || controlMode !== 'pointer') return;
     ctx.save();
-    ctx.strokeStyle = 'rgba(61, 214, 255, 0.35)';
+    ctx.strokeStyle = 'rgba(245, 245, 245, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(pointer.x, pointer.y, 10, 0, Math.PI * 2);
@@ -3137,7 +3172,7 @@
       // Don't paint stars over the solid earth disc
       if (s.y > surfaceY(s.x) - 2) continue;
       const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.tw));
-      ctx.fillStyle = `rgba(220, 235, 255, ${a * s.z * 0.7})`;
+      ctx.fillStyle = `rgba(245, 245, 250, ${a * s.z * 0.75})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.s * s.z * 0.7, 0, Math.PI * 2);
       ctx.fill();
@@ -3146,10 +3181,11 @@
 
   function render() {
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createRadialGradient(W * 0.5, H * 0.28, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.8);
-    bg.addColorStop(0, hasEffect('slowmo') ? '#120a28' : '#0a1528');
-    bg.addColorStop(0.55, '#060c18');
-    bg.addColorStop(1, '#030508');
+    // Deep void — SpaceX launch footage black
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.3, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.85);
+    bg.addColorStop(0, hasEffect('slowmo') ? '#0c1018' : '#050608');
+    bg.addColorStop(0.55, '#020304');
+    bg.addColorStop(1, '#000000');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -3205,7 +3241,7 @@
         drawPlayerSat(player.x, player.y, player.angle, linked, player.arrayOpen);
         if (running && (linked || hasEffect('magnet'))) {
           const range = 150 * (hasEffect('magnet') ? 1.55 : 1) * (eventMods.rangeMul || 1);
-          ctx.strokeStyle = hasEffect('magnet') ? 'rgba(61, 214, 255, 0.15)' : 'rgba(61, 214, 255, 0.08)';
+          ctx.strokeStyle = hasEffect('magnet') ? 'rgba(245, 245, 245, 0.14)' : 'rgba(245, 245, 245, 0.07)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.arc(player.x, player.y, range, 0, Math.PI * 2);
@@ -3216,13 +3252,13 @@
       // Soft full-screen tint during timed orbit events
       if (running && activeEvent) {
         if (activeEvent.id === 'flare') {
-          ctx.fillStyle = 'rgba(255, 180, 60, 0.05)';
+          ctx.fillStyle = 'rgba(201, 164, 108, 0.05)';
           ctx.fillRect(0, 0, W, H);
         } else if (activeEvent.id === 'storm') {
-          ctx.fillStyle = 'rgba(255, 60, 80, 0.04)';
+          ctx.fillStyle = 'rgba(227, 28, 37, 0.04)';
           ctx.fillRect(0, 0, W, H);
         } else if (activeEvent.id === 'blackout') {
-          ctx.fillStyle = 'rgba(20, 30, 50, 0.08)';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
           ctx.fillRect(0, 0, W, H);
         }
       }
@@ -3233,7 +3269,7 @@
     ctx.restore();
 
     if (!running && deathReason && overCard.style.display !== 'none') {
-      ctx.fillStyle = 'rgba(255, 40, 60, 0.04)';
+      ctx.fillStyle = 'rgba(227, 28, 37, 0.05)';
       ctx.fillRect(0, 0, W, H);
     }
   }
